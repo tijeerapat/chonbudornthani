@@ -38,7 +38,7 @@ button{border:0;background:none;padding:0}
 #xp .t{font-size:8px;color:var(--cream);white-space:nowrap}
 #xp .bar{height:10px;margin-top:5px;background:#0a1029;border:2px solid var(--ink);box-shadow:0 0 0 1px #60709f}
 #xp i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#7be05f 0 6px,#58c04d 6px 8px);transition:width .5s steps(12)}
-#tabs{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr 1.15fr;gap:5px;margin-top:8px}
+#tabs{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:5px;margin-top:8px}
 #tabs .btn{min-height:40px;padding:2px;font-size:13px}
 #tabs .btn[data-day="1"].on{background:#ffb02e}#tabs .btn[data-day="2"].on{background:#5cc8ff}#tabs .btn[data-day="3"].on{background:#ff85b5}
 #side{position:absolute;z-index:19;right:8px;display:grid;gap:7px}
@@ -81,6 +81,7 @@ button{border:0;background:none;padding:0}
 @media(max-height:500px) and (orientation:landscape){.mgt,.mgb,#mgA{max-width:720px}.mgi{gap:4px;grid-template-columns:auto auto;column-gap:18px;text-align:left}.mgi .hero{grid-row:1/6;height:50dvh;width:34vw}.goal{display:flex;gap:10px;font-size:14px!important}.mgi .btn{min-height:44px}.memo{grid-template-columns:repeat(6,1fr);margin:18px auto 0;max-width:none}.mk{padding-top:0}.tbl{grid-template-columns:repeat(6,1fr)}.aw{height:12px}.want{min-height:44px;margin-bottom:5px}.nd{grid-template-columns:1fr 1.3fr;align-items:center}.nd .want{grid-column:1/-1}}
 /* RPG dialogue */
 #dlg{position:absolute;z-index:30;left:0;right:0;bottom:0;height:min(56dvh,480px);display:flex;flex-direction:column;padding:10px 12px calc(10px + var(--sab));border-width:4px 0 0;border-radius:0;box-shadow:0 -3px 0 var(--ink),inset 0 2px 0 #0d1430;background:linear-gradient(#22305a,#141d3b);transform:translateY(110%);visibility:hidden;transition:transform .24s cubic-bezier(.2,.8,.3,1),visibility 0s .24s}
+#dlg:not(.open){pointer-events:none}
 #dlg.open{transform:none;visibility:visible;transition:transform .24s cubic-bezier(.2,.8,.3,1)}
 .head{display:flex;gap:10px;align-items:center}
 .port{flex:none;width:72px;height:72px;background:#8fd0ee linear-gradient(#9fdcf5 0 58%,#7fbf5a 58%);border:3px solid var(--line);box-shadow:0 0 0 2px var(--ink);display:grid;place-items:center;overflow:hidden}
@@ -135,7 +136,7 @@ h2{margin:3px 0 0;font-size:17px;line-height:1.35;font-weight:800;text-wrap:bala
       <button class="btn gold" id="bBonus">★ BONUS</button>
     </div>
     <nav id="tabs" aria-label="เลือกวัน">
-      <button class="btn" data-day="all">ทั้งทริป</button><button class="btn" data-day="1">Day 1</button><button class="btn" data-day="2">Day 2</button><button class="btn" data-day="3">Day 3</button><button class="btn" id="bCore" aria-pressed="false">จุดหลัก</button>
+      <button class="btn" data-day="all">ทั้งทริป</button><button class="btn" data-day="1">Day 1</button><button class="btn" data-day="2">Day 2</button><button class="btn" data-day="3">Day 3</button>
     </nav>
   </header>
   <a id="routeBtn" class="btn gold" target="_blank" rel="noopener"></a>
@@ -717,7 +718,7 @@ const WX = {
   udon: { n: "อุดรธานี", at: [17.414, 102.787], avg: [17, 28], trip: [[15,24],[13,25],[15,26]], now: null }
 };
 const WXSTOP = { 1: "chon", 2: "paet", 3: "wang", 4: "korat", 5: "korat", 6: "kk", 7: "kk", 8: "kk", 9: "kk", 10: "ksk", 11: "udon", 12: "udon" }, WXBADGE = { 1: 1, 2: 1, 3: 1, 4: 1, 6: 1, 10: 1, 11: 1 }, WXCITY = { korat: "korat", khonkaen: "kk", udon: "udon" };
-const wxOf = s => WX[WXSTOP[s.id]], wxTrip = (w, day) => `${w.trip[day - 1][0]}–${w.trip[day - 1][1]}°C`;
+const wxOf = s => WX[s.wxKey || WXSTOP[s.id]], wxTrip = (w, day) => `${w.trip[day - 1][0]}–${w.trip[day - 1][1]}°C`;
 let wxAt = 0, wxLive = false;
 const wxShort = w => w.now != null ? Math.round(w.now) + "°" : "~" + Math.round((w.trip[1][0] + w.trip[1][1]) / 2) + "°";
 const wxCol = w => { const v = w.now != null ? w.now : (w.trip[1][0] + w.trip[1][1]) / 2; return v < 20 ? "#8fd6ff" : v < 28 ? "#bdf59a" : "#ffb877"; };
@@ -726,20 +727,21 @@ async function loadWx() {   // ดึงค่าล่าสุด ถ้าไ
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.map(w => w.at[0])}&longitude=${L.map(w => w.at[1])}&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FBangkok&forecast_days=16`, { signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined, referrerPolicy: "no-referrer" }); if (!r.ok) throw 0;
     const J = await r.json(); L.forEach((w, i) => { const x = J[i]; if (!x || !x.current || typeof x.current.temperature_2m !== "number") throw 0; w.now = x.current.temperature_2m; [27, 28, 29].forEach((d, k) => { const j = x.daily.time.indexOf("2026-12-" + d), lo = x.daily.temperature_2m_min[j], hi = x.daily.temperature_2m_max[j]; if (j >= 0 && lo != null && hi != null) w.trip[k] = [Math.round(lo), Math.round(hi)]; }); });
-    wxLive = true; if (ready) { lastAct = performance.now(); if (dlgOpen && st.tab === "info") { const e = $("#dlg .wx"); if (e) e.innerHTML = wxLine(byId(st.active)); } }
+    wxLive = true; if (ready) { lastAct = performance.now(); if (dlgOpen && st.tab === "info") { const e = $("#dlg .wx"); if (e) e.innerHTML = wxLine(curS()); } }
   } catch (e) { if (wxLive && Date.now() - wxAt > 36e5) wxLive = false; }
 }
-const wxLine = s => { const w = wxOf(s); return `${w.now != null ? `ตอนนี้ <b>${Math.round(w.now)}°C</b> • ` : ""}${26 + s.day} ธ.ค. <b>${wxTrip(w, s.day)}</b>`; };
+const wxLine = s => { const w = wxOf(s); return `${w.now != null ? `ตอนนี้ <b>${Math.round(w.now)}°C</b> • ` : ""}${26 + s.day} ธ.ค. <b>${wxTrip(w, s.day)}</b>${s.wxName ? ` (แถว${s.wxName})` : ""}`; };
 const wxTable = () => `<h4>อากาศวันเดินทาง</h4><dl class="fact wxt">${[["chon", 1], ["paet", 1], ["wang", 1], ["korat", 1], ["kk", 2], ["ksk", 3], ["udon", 3]].map(([k, d]) => `<dt>${WX[k].n}</dt><dd>${26 + d} ธ.ค. <b>${wxTrip(WX[k], d)}</b>${WX[k].now != null ? ` • ตอนนี้ ${Math.round(WX[k].now)}°` : ` • ปกติ ${WX[k].avg[0]}–${WX[k].avg[1]}°`}</dd>`).join("")}</dl><p style="font-size:13px;color:var(--muted)">${wxLive ? "พยากรณ์ล่าสุด" : "ยังดึงค่าล่าสุดไม่ได้ ใช้พยากรณ์ที่บันทึกไว้เมื่อ 22 ธ.ค."} • ข้อมูล Open-Meteo.com</p>`;
 const CITY = { korat: ["โคราช", "koratnight"], khonkaen: ["ขอนแก่น", "chedi"], udon: ["อุดรธานี", "duck"] };
-const NUDGE = [.5, .9, 1.3, 1.7].flatMap(r => [2, 1, 3, 0, 4, 7, 5, 6].map(i => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]));
+const BX = {"khaoyai":{"wx":"wang","wn":"วังน้ำเขียว","open":"เช็กเวลาและค่าเข้ากับเพจอุทยานฯ ก่อนไป","parking":"มีที่จอดรถตามจุดท่องเที่ยว","hl":["ผาเดียวดาย ลานหินยื่นจากหน้าผา","น้ำตกเหวนรก ปกติเปิดให้ชมเฉพาะชั้นที่ 1","ส่องสัตว์ป่าริมถนน ช่วงเช้ามีโอกาสเจอมากกว่า"],"mn":["พกน้ำดื่มและเสื้อกันหนาว","ขับช้า ระวังสัตว์ป่าข้ามถนน"],"ch":"ไม่ได้อยู่บนเส้นทางหลัก ถ้าจะเข้าอุทยานฯ ต้องแยกจาก ทล.304 และเผื่อเวลาอย่างน้อยครึ่งวัน ถ้าเวลาไม่พอ แค่ขับผ่านอุโมงค์ทับลานก็ได้สัมผัสป่าผืนเดียวกัน","nt":"ปลายกันยายน 2569 น้ำป่าพัดสะพานทางไปจุดชมวิวเหวนรกพัง อุทยานฯ เปิดอีกครั้ง 6 ต.ค. แต่ตอนนั้นบางจุดยังปิด เช่น ทางขึ้นเขาเขียว เช็กจุดที่เปิดก่อนไป"},"phimai":{"wx":"korat","wn":"โคราช","open":"ทุกวัน ราว 07:00–18:00 น. (บางแหล่งว่า 07:30–17:30)","parking":"เช็กจุดจอดหน้าอุทยานฯ เมื่อไปถึง","hl":["ปราสาทหินแบบเขมรกลุ่มใหญ่ที่สุดในไทย","ประตูและตัวปราสาทหันไปทางทิศใต้ ต่างจากปราสาทเขมรส่วนใหญ่","ไทรงาม ต้นไทรอายุกว่า 350 ปี อยู่ใน อ.พิมาย เหมือนกัน"],"mn":["ผัดหมี่พิมาย ของขึ้นชื่อประจำเมือง","ค่าเข้าคนไทย 20 บาท"],"ch":"แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น แยกจาก ทล.2 ราว 10 กม. ถ้ามีเวลาต่อไทรงามได้","nt":"เดินกลางแจ้ง แดดแรงช่วงเที่ยง ไปเช้าจะสบายกว่า"},"banchiang":{"wx":"udon","wn":"อุดรธานี","open":"พุธ–อาทิตย์ 09:00–16:00 น.","parking":"เช็กจุดจอดกับพิพิธภัณฑ์เมื่อไปถึง","hl":["หม้อดินเผาเขียนลายสีแดงอายุหลายพันปี","หลุมขุดค้นจำลองในพิพิธภัณฑ์","มรดกโลกทางวัฒนธรรมของอุดรธานี"],"mn":["ค่าเข้าคนไทย 30 บาท","โทรถาม 042-208-340"],"ch":"ห่างตัวเมืองอุดรฯ ราว 55 กม. เหมาะถ้าอยู่ต่อถึงวันพุธที่ 30 ธ.ค.","nt":"ข้อมูลล่าสุดที่พบระบุว่าปิดวันจันทร์และอังคาร วันที่ 29 ธ.ค. เป็นวันอังคาร จึงน่าจะปิด โทรเช็กก่อนไป"},"lalinna":{"wx":"wang","wn":"วังน้ำเขียว","open":"ราว 08:00–20:00 น.","parking":"เช็กกับร้านก่อนไป","hl":["คาเฟ่กลางสวนดอกไม้ริม ทล.304","ที่นั่งไม้กลางแจ้ง","จุดพักรถก่อนขึ้นเขา"],"mn":["อาหารจานหลัก เช่น ข้าวผัด แกงเขียวหวาน สเต๊ก","เค้กและขนมไทย","กาแฟ ชาเขียว และอิตาเลียนโซดา"],"ch":"แวะได้ใน Day 1 ก่อนถึงอุโมงค์ทับลาน ถ้าเพิ่งกินที่ตลาดบ้านใหม่มา แวะแค่กาแฟก็พอ","nt":"อยู่ อ.นาดี ปราจีนบุรี แถว กม.80 เมนูมาจากรีวิว อาจเปลี่ยนได้ ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป"},"woodland":{"wx":"kk","wn":"ขอนแก่น","open":"ทุกวัน 10:00–22:00 น.","parking":"เช็กกับร้าน โทร 097-398-9991","hl":["อาคารไม้กับกระจกบานใหญ่ ถ่ายรูปสวย","สวนต้นไม้และละอองหมอก","หมู่บ้านเป็ดคอลดั๊ก"],"mn":["กาแฟ Thong-muan และ Choco Peanut Butter","Toobtub Affogato","Mango & Passionfruit Cake","ทาร์ตไข่และครัวซองต์"],"ch":"แวะได้ใน Day 2 ตอนเย็น หรือ Day 3 หลัง 10:00 น. ก่อนขึ้นไปอุดรฯ มีทั้งโซนคาเฟ่และโซนร้านอาหาร","nt":"อยู่ริมถนนเลี่ยงเมืองฝั่งขาไปอุดรฯ ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป"},"expo":{"wx":"udon","wn":"อุดรธานี","open":"ทุกวัน 08:00–20:00 น. ถึง 14 มี.ค. 2570","parking":"มีหลายลาน มีข่าวว่า P2 และ P4 จอดฟรี และมีรถรับส่งเข้างาน","hl":["สวนนานาชาติ 32 สวน จาก 17 ประเทศ","อาคารเรือนกระจก","การแสดงศิลปวัฒนธรรมอีสาน","รถรางไฟฟ้าฟรีในงาน"],"mn":["ผู้ใหญ่ 199 บาท","เด็กไม่เกิน 15 ปี และผู้สูงอายุ เข้าฟรี","ตลาดชุมชนริมน้ำ"],"ch":"แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน ไปเช้าหรือบ่ายแก่จะไม่ร้อน","nt":"ค่าจอดและจุดจอดแต่ละข่าวบอกไม่ตรงกัน เช็กกับเพจงานก่อนไป ช่วงหยุดปีใหม่คนอาจเยอะ"},"kkzoo":{"wx":"ksk","wn":"เขาสวนกวาง","open":"ทุกวัน 08:00–18:00 น. (บางแหล่งว่าปิด 16:30)","parking":"มีที่จอดรถ ค่าจอดรถยนต์ราว 50 บาท","hl":["สกายวอล์กชมสัตว์แอฟริกาจากมุมสูง","ทุ่งกวาง ให้อาหารได้ใกล้ชิด","สิงโตขาว แรดขาว ฮิปโปแคระ และเมียร์แคต","กรงนกแบบเดินเข้าไปได้"],"mn":["ผู้ใหญ่ 100 บาท เด็ก 20 บาท","มีรถนำเที่ยวในสวนสัตว์"],"ch":"แวะได้ใน Day 3 คู่กับไก่ย่างวรรณา เขาสวนกวาง ควรเผื่อ 2–3 ชั่วโมง","nt":"ราคาและเวลาปิดแต่ละแหล่งไม่ตรงกัน โทรเช็ก 086-455-6341"},"phuphrabat":{"wx":"udon","wn":"อุดรธานี","open":"เช็กเวลากับอุทยานฯ ก่อนไป","parking":"เช็กจุดจอดกับอุทยานฯ เมื่อไปถึง","hl":["หอนางอุสา เพิงหินรูปดอกเห็ด","ใบเสมาหินสมัยทวารวดี","มรดกโลกทางวัฒนธรรม ขึ้นทะเบียนปี 2567"],"mn":["ใส่รองเท้าเดินสบาย","พกน้ำดื่มและหมวก"],"ch":"อยู่ อ.บ้านผือ ไกลจากเส้นทาง เหมาะถ้าอยู่อุดรฯ ต่ออีกวัน เดินเฉพาะจุดเด่นใช้ราว 1–2 ชั่วโมง","nt":"พื้นที่กว้างและร้อน ควรไปช่วงเช้าหรือบ่ายแก่"}};
+const NUDGE = [.5, .9, 1.3, 1.7, 2.2, 2.7].flatMap(r => [2, 1, 3, 0, 4, 7, 5, 6].map(i => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]));
 const BONUS = [
-  { id: "khaoyai", day: 1, nw: 2, m: [14.50, 101.30], name: "เขาใหญ่", full: "กลุ่มป่าดงพญาเย็น–เขาใหญ่", tag: "มรดกโลกทางธรรมชาติ", q: "อุทยานแห่งชาติเขาใหญ่", desc: "ผืนป่ามรดกโลกบนเส้นทาง ทล.304 รถลอดอุโมงค์ทับลานใต้ทางเชื่อมป่าให้สัตว์ข้ามได้ปลอดภัย แค่ขับผ่านก็ได้สัมผัสแล้ว", tip: "ถ้าจะเข้าตัวอุทยานฯ ต้องออกนอกเส้นทางและเผื่อเวลาเพิ่ม" },
+  { id: "khaoyai", day: 1, nw: 2, m: [14.50, 101.30], name: "เขาใหญ่", full: "อุทยานแห่งชาติเขาใหญ่", tag: "มรดกโลกทางธรรมชาติ", q: "อุทยานแห่งชาติเขาใหญ่", desc: "หมุดนี้คือตัวอุทยานแห่งชาติเขาใหญ่ ซึ่งเป็นส่วนหนึ่งของผืนป่ามรดกโลกดงพญาเย็น–เขาใหญ่ ผืนป่าเดียวกันนี้ยาวไปถึงทับลานที่เราขับลอดอุโมงค์บน ทล.304", tip: "ถ้าจะเข้าตัวอุทยานฯ ต้องออกนอกเส้นทางและเผื่อเวลาเพิ่ม" },
   { id: "phimai", day: 2, nw: 0, m: [15.42, 102.86], name: "พิมาย", full: "อุทยานประวัติศาสตร์พิมาย", tag: "ปราสาทหินโคราช", q: "อุทยานประวัติศาสตร์พิมาย", desc: "ปราสาทหินทรายศิลปะเขมรเก่าแก่ บรรยากาศร่มรื่น แยกจาก ทล.2 มิตรภาพราว 10 กม.", tip: "แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น" },
   { id: "banchiang", day: 3, nw: 1, m: [16.78, 103.2], at: [17.407, 103.236], name: "บ้านเชียง", full: "แหล่งโบราณคดีบ้านเชียง", tag: "มรดกโลกทางวัฒนธรรม", q: "พิพิธภัณฑสถานแห่งชาติ บ้านเชียง อุดรธานี", desc: "แหล่งโบราณคดียุคก่อนประวัติศาสตร์ มีชื่อเสียงเรื่องหม้อดินเผาเขียนลายสีแดง", tip: "พิพิธภัณฑ์ปิดวันจันทร์ ส่วนวันอังคารข้อมูลไม่ตรงกัน วันที่ 29 ธ.ค. เป็นวันอังคาร โทรเช็กก่อนไป" },
   { id: "lalinna", day: 1, nw: 1, m: [13.6, 102.6], at: [14.3203, 101.8364], name: "Lalinna", full: "Lalinna Cafe & Restaurant", tag: "คาเฟ่สวนดอกไม้ • ริม ทล.304", q: "Lalinna cafe & restaurant ทล.304 นาดี ปราจีนบุรี", desc: "คาเฟ่และร้านอาหารในสวนดอกไม้ อยู่ริม ทล.304 แถว กม.80 อ.นาดี ปราจีนบุรี ก่อนขึ้นเขาไปอุโมงค์ทับลานและวังน้ำเขียว", tip: "เปิดราว 08:00–20:00 น. แวะได้ใน Day 1 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
   { id: "woodland", day: 2, nw: 1, m: [15.8, 103.2], at: [16.5095, 102.8132], name: "Woodland", full: "Woodland 230 ขอนแก่น", tag: "คาเฟ่เปิดใหม่ • เลี่ยงเมืองขอนแก่น", q: "Woodland230 Restaurant and Cafe ขอนแก่น", desc: "คาเฟ่และร้านอาหารเปิดใหม่ปี 2569 ริมถนนเลี่ยงเมือง อาคารไม้กับกระจกบานใหญ่ รายล้อมด้วยต้นไม้และละอองหมอก มีหมู่บ้านเป็ดคอลดั๊กให้ถ่ายรูป", tip: "เปิดทุกวัน 10:00–22:00 น. อยู่ฝั่งขาไปอุดรฯ แวะได้ใน Day 2 หรือเช้า Day 3 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
-  { id: "expo", day: 3, nw: 1, m: [17.2, 102.05], at: [17.4596, 102.7972], name: "พืชสวนโลก", full: "มหกรรมพืชสวนโลก อุดรธานี 2569", tag: "งานใหญ่ • ถึง 14 มี.ค. 2570", q: "งานมหกรรมพืชสวนโลกอุดรธานี ปี 2569", desc: "งานพืชสวนระดับโลกริมหนองแด ต.กุดสระ มีสวนนานาชาติ และเรือนกระจก จัด 1 พ.ย. 2569 ถึง 14 มี.ค. 2570", tip: "เปิดทุกวัน 08:00–20:00 น. ผู้ใหญ่ 199 บาท เด็กไม่เกิน 15 ปีและผู้สูงอายุเข้าฟรี แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน" },
+  { id: "expo", day: 3, nw: 1, m: [17.2, 102.05], at: [17.4596, 102.7972], name: "พืชสวนโลก", full: "พืชสวนโลก อุดรธานี 2569", tag: "งานใหญ่ • ถึง 14 มี.ค. 2570", q: "งานมหกรรมพืชสวนโลกอุดรธานี ปี 2569", desc: "งานพืชสวนระดับโลกริมหนองแด ต.กุดสระ มีสวนนานาชาติ และเรือนกระจก จัด 1 พ.ย. 2569 ถึง 14 มี.ค. 2570", tip: "เปิดทุกวัน 08:00–20:00 น. ผู้ใหญ่ 199 บาท เด็กไม่เกิน 15 ปีและผู้สูงอายุเข้าฟรี แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน" },
   { id: "kkzoo", day: 3, nw: 1, m: [16.4, 102.17], at: [16.8395, 102.901], name: "สวนสัตว์", full: "สวนสัตว์ขอนแก่น เขาสวนกวาง", tag: "ครอบครัว • ใกล้ไก่ย่างวรรณา", q: "สวนสัตว์ขอนแก่น", desc: "สวนสัตว์ใหญ่ในอำเภอเขาสวนกวาง มีสกายวอล์กชมสัตว์จากมุมสูง ยีราฟ ม้าลาย และฝูงกวางที่ให้อาหารได้", tip: "เปิดทุกวัน 08:00–18:00 น. ตามเว็บสวนสัตว์ (บางแหล่งว่าปิด 16:30) ผู้ใหญ่ 100 เด็ก 20 บาท ควรเช็กก่อนไป" },
   { id: "phuphrabat", day: 3, nw: 1, m: [15.7, 101.7], at: [17.73, 102.356], name: "ภูพระบาท", full: "อุทยานประวัติศาสตร์ภูพระบาท", tag: "มรดกโลกทางวัฒนธรรม", q: "อุทยานประวัติศาสตร์ภูพระบาท อุดรธานี", desc: "โขดหินทรายรูปทรงแปลกตากลางป่า พร้อมร่องรอยวัฒนธรรมใบเสมา", tip: "เดินกลางแจ้ง ควรไปช่วงเช้าหรือบ่ายแก่" }
 ];
@@ -752,6 +754,7 @@ RAW_STOPS[7].note = "กด “จุดหลัก” ด้านบนเพ
 RAW_STOPS[4].choices = "เลือกแผนเย็นนี้ 1 ทาง ปุ่มนำทางจะเปลี่ยนตามที่เลือก";
 RAW_STOPS[8].choices = "เลือกตลาดกลางคืน 1 แห่ง ปุ่มนำทางจะเปลี่ยนตามที่เลือก";
 const STOPS = RAW_STOPS.map(s => ({ ...s, ...MAPCFG[s.id] }));
+BONUS.forEach(b => { const x = BX[b.id]; Object.assign(b, { bonus: 1, short: b.name, art: b.id, tagClass: "", time: "โบนัส", overview: b.desc, open: x.open, parking: x.parking, highlights: x.hl, menus: x.mn, choices: x.ch, note: x.nt, wxKey: x.wx, wxName: x.wn }); });
 const byId = id => STOPS.find(s => s.id === id) || STOPS[0];
 const tagCls = c => /red|rose/.test(c) ? "red" : /sky/.test(c) ? "sky" : /emerald/.test(c) ? "green" : /amber-500/.test(c) ? "amber" : "";
 
@@ -759,7 +762,7 @@ const tagCls = c => /red|rose/.test(c) ? "red" : /sky/.test(c) ? "sky" : /emeral
 // STATE (คีย์เดิม ข้อมูลเช็กอินเก่ายังอยู่)
 // ================================================================
 const SAVE = "chonbudornthani_hd2d_v5";
-const st = { sound: true, games: {}, day: "all", core: false, active: 1, tab: "info", checked: {}, choices: { d1_evening: "A", d2_market: "tontann" } };
+const st = { sound: true, games: {}, day: "all", active: 1, tab: "info", checked: {}, choices: { d1_evening: "A", d2_market: "tontann" } };
 try { const j = JSON.parse(localStorage.getItem(SAVE) || "{}"); Object.assign(st.checked, j.checked); Object.assign(st.choices, j.choices); st.sound = j.music !== false; for (const k in j.games || {}) { const g = j.games[k]; if (k >= 1 && k <= 12 && g && Number.isFinite(g.s)) st.games[k] = { s: g.s, b: Math.max(0, Math.min(3, g.b | 0)) }; } if (j.activeId) st.active = byId(j.activeId).id; } catch (e) {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ checked: st.checked, choices: st.choices, activeId: st.active, music: st.sound, games: st.games })); } catch (e) {} };
 const placeOf = s => s.nav ? s.nav[st.choices[s.choiceKey]] || Object.values(s.nav)[0] : s.q;
@@ -811,7 +814,7 @@ function fitBox(pts, pad) {
   tgt.s = Math.min((cw - pad * 2) / (c - a + .01), (ch - t - b - pad) / (e - d + .01), minS * 4); tgt.s = Math.max(minS, tgt.s);
   tgt.x = (a + c) / 2; tgt.y = (d + e) / 2 - ((t + ch - b) / 2 - ch / 2 + pad * .2) / tgt.s; clampCam(tgt); wake();
 }
-const shown = () => STOPS.filter(s => (st.day === "all" || s.day == st.day) && (!st.core || s.core || s.id === st.active && dlgOpen));
+const shown = () => STOPS.filter(s => (st.day === "all" || s.day == st.day));
 function fitDay() { if (!F) return; if (st.day === "all") fitAll(); else fitBox([...shown().map(s => s.p), ...shown().map(s => s.rp)], 62); }
 
 // ================================================================
@@ -910,18 +913,19 @@ function draw(now) {
 
   // โมเดลสถานที่
   const mw = modelW(), nodes = clusters(), solid = []; hits = [];
-  const items = nodes.map(n => ({ n, x: SX(n.p[0]), y: SY(n.p[1]), w: mw * (n.city ? 1.16 : n.s.id === st.active ? 1.12 : 1), art: n.city ? CITY[n.city][1] : n.s.art }));
+  const items = nodes.map(n => ({ n, x: SX(n.p[0]), y: SY(n.p[1]), w: mw * (n.city ? 1.16 : isSel({ n }) ? 1.12 : 1), art: n.city ? CITY[n.city][1] : n.s.art }));
   items.forEach(i => { const s = SPR[i.art].day, k = i.w / s.w; i.box = [i.x - i.w / 2, i.y - (s.ay - s.t0) * k, i.x + i.w / 2, i.y + (s.h - s.ay) * k]; solid.push(i.box); });
-  const carW = Math.min(92, 40 * Math.pow(z, .5)) * fitK(), carB = [SX(cp[0]) - carW / 2, SY(cp[1]) - carW * .45, SX(cp[0]) + carW / 2, SY(cp[1]) + carW * .3];
+  const carW = Math.min(92, 40 * Math.pow(z, .5)) * fitK(), cq = drive.on || gps.on ? cp : posAt(car.t), carB = [SX(cq[0]) - carW / 2, SY(cq[1]) - carW * .45, SX(cq[0]) + carW / 2, SY(cq[1]) + carW * .3];   // ใช้จุดหมายของรถ ป้ายจะได้ไม่ขยับไปมาตอนรถวิ่ง
   // มุมมองรวม: ขยับหมุดโบนัสหลบจุดหลัก แล้วเลื่อนกลับตำแหน่งจริงเมื่อซูมเข้า
+  const btn = drive.on || dlgOpen ? [] : [...document.querySelectorAll("#tools .btn, #side .btn, #routeBtn")].map(e => { const r = e.getBoundingClientRect(); return [r.left - 10, r.top - 10, r.right + 10, r.bottom + 10]; });
   BONUS.forEach(b => { const q1 = Math.max(0, Math.min(1, (z - 1.3) / 1.7)); b.p = b.p0.map((v, i) => v + (b.p1[i] - v) * q1); const w = mw * .72, s = SPR[b.id].day, k = w / s.w, x0 = SX(b.p[0]), y0 = SY(b.p[1]); if (x0 < -w || x0 > cw + w || y0 < -w || y0 > ch + w) return;
     // ถ้าโดนจุดหลักหรือขอบจอบัง ให้ขยับไปที่ว่างใกล้ที่สุด (จำที่เดิมไว้กันหมุดกระโดด)
     const at = o => { const x = x0 + o[0] * w, y = y0 + o[1] * w; return [x, y, [x - w / 2, y - (s.ay - s.t0) * k, x + w / 2, y + (s.h - s.ay) * k]]; }, ok = o => { const [x, , B] = at(o); return x > 14 && x < cw - 14 && B[1] > 4 && !solid.some(q => ov(q, [B[0] - 4, B[1] - 4, B[2] + 4, B[3] + 4])); };
-    const o = [[0, 0], b.o || [0, 0], ...NUDGE].find(ok); if (!o) return; b.o = o; const [x, y, box] = at(o); items.push({ bonus: b, x, y, w, art: b.id, box }); solid.push(box); });
+    const L = [[0, 0], b.o || [0, 0], ...NUDGE].filter(o => !b.skip || !b.skip.has(o + "")), o = L.find(o => ok(o) && !btn.some(q => ov(q, at(o)[2]))) || L.find(ok) || (b === selB ? [0, 0] : null); if (!o) return; b.o = o; const [x, y, box] = at(o); items.push({ bonus: b, x, y, w, art: b.id, box }); solid.push(box); });
   // ทางแยกเข้าจุดแวะ
   nodes.forEach(n => { if (!n.s) return; const a = [SX(n.s.rp[0]), SY(n.s.rp[1])], x = SX(n.p[0]), y = SY(n.p[1]), l = Math.hypot(x - a[0], y - a[1]), c = Math.max(2, Math.round(l / 8)); for (let i = 1; i < c; i++) { const X = a[0] + (x - a[0]) * i / c, Y = a[1] + (y - a[1]) * i / c, q = 1.6 + Math.sqrt(z) * .7; cx.fillStyle = "#1c1b2b"; cx.fillRect((X - q - 1) * dpr | 0, (Y - q - 1) * dpr | 0, (2 * q + 2) * dpr | 0, (2 * q + 2) * dpr | 0); cx.fillStyle = n.s.id === st.active ? "#fff" : "#ffe9a8"; cx.fillRect((X - q) * dpr | 0, (Y - q) * dpr | 0, 2 * q * dpr | 0, 2 * q * dpr | 0); } });
   items.sort((a, b) => a.y - b.y).forEach(i => {
-    const act = i.n && i.n.s && i.n.s.id === st.active, sp = SPR[i.art];
+    const act = isSel(i), sp = SPR[i.art];
     cx.fillStyle = "rgba(8,16,34,.34)"; cx.beginPath(); cx.ellipse((i.x + i.w * .11) * dpr, (i.y + i.w * .07) * dpr, i.w * .53 * dpr, i.w * .29 * dpr, 0, 0, 7); cx.fill();
     if (act) { const p = 1 + .07 * Math.sin(tm * 5); cx.strokeStyle = "#fff"; cx.lineWidth = 3 * dpr; cx.beginPath(); cx.ellipse(i.x * dpr, i.y * dpr, i.w * .57 * p * dpr, i.w * .36 * p * dpr, 0, 0, 7); cx.stroke(); }
     if (tod > .08) { const g = cx.createRadialGradient(i.x * dpr, i.y * dpr, 0, i.x * dpr, i.y * dpr, i.w * dpr); g.addColorStop(0, `rgba(255,190,90,${.55 * tod})`); g.addColorStop(1, "rgba(255,170,70,0)"); cx.fillStyle = g; cx.fillRect((i.x - i.w) * dpr, (i.y - i.w) * dpr, i.w * 2 * dpr, i.w * 2 * dpr); }
@@ -943,26 +947,29 @@ function draw(now) {
   for (const q of drive.on ? ["#dTop", "#dBot"] : dlgOpen && !side ? ["#hud"] : ["#hud", "#routeBtn", "#tools", "#side", "#bar"]) { const el = $(q).getBoundingClientRect(); ui.push([el.left - 3, el.top - 3, el.right + 3, el.bottom + 3]); }
   if (dlgOpen) ui.push([r.left, r.top, r.right, r.bottom]);
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textBaseline = "middle"; cx.textAlign = "left";
-  const actI = z > 1.25 && items.find(i => i.n && i.n.s && i.n.s.id === st.active), actB = actI && actI.box;   // ซูมเข้า: ห้ามป้ายอื่นทับจุดที่เลือก
-  const pr = i => i.bonus ? (i.bonus.id === "expo" ? 2.5 : 3) : i.n.s && i.n.s.id === st.active ? 0 : i.n.city ? 1 : i.n.s.core ? 1.5 : 2;
+  const actI = z > 1.25 && items.find(i => isSel(i)), actB = actI && actI.box;   // ซูมเข้า: ห้ามป้ายอื่นทับจุดที่เลือก
+  const pr = i => isSel(i) ? 0 : i.bonus ? (i.bonus.id === "expo" ? 2.5 : 3) : i.n.city ? 1 : i.n.s.core ? 1.5 : 2;
   items.slice().sort((a, b) => pr(a) - pr(b)).forEach(i => {
-    const s = i.n && i.n.s, act = s && s.id === st.active, f = i.bonus ? fs - 1 : i.n.city ? fs + 1 : fs, txt = i.bonus ? "★ " + i.bonus.name : i.n.city ? CITY[i.n.city][0] : labelOf(s), done = s ? st.checked[s.id] : i.n && i.n.city && i.n.list.every(q => st.checked[q.id]);
+    const s = i.n && i.n.s, act = isSel(i), f = i.bonus ? fs - 1 : i.n.city ? fs + 1 : fs, txt = i.bonus ? "★ " + i.bonus.name : i.n.city ? CITY[i.n.city][0] : labelOf(s), done = s ? st.checked[s.id] : i.n && i.n.city && i.n.list.every(q => st.checked[q.id]);
     cx.font = `800 ${f}px ${FONT}`; const tag = i.bonus ? "" : i.n.city ? "×" + i.n.list.length : done ? "✓" : String(s.id), tw = cx.measureText(txt).width, gw = tag ? Math.max(f * 1.5, cx.measureText(tag).width + 10) : 0, wx = i.bonus ? null : i.n.city ? WX[WXCITY[i.n.city]] : WXBADGE[s.id] && !(cw <= 375 && z < 1.15 && (s.id === 3 || s.id === 2)) ? wxOf(s) : null, wt = wx ? wxShort(wx) : "", ww = wx ? cx.measureText(wt).width + 11 : 0, w = tw + gw + 14 + ww, h = f * 1.75, b = i.box, my = (b[1] + b[3]) / 2;
     const cand = [[i.x - w / 2, b[3] + 2], [i.x - w / 2, b[1] - h - 3], [b[2] + 2, my - h / 2], [b[0] - w - 2, my - h / 2], [i.x - w * .2, b[3] + 2], [i.x - w * .8, b[3] + 2], [i.x - w * .2, b[1] - h - 3], [i.x - w * .8, b[1] - h - 3]];
-    let best = null, bs = 1e9; cand.forEach(([x, y], k) => { x = Math.max(6, Math.min(cw - w - 6, x)); const q = [x - 2, y - 2, x + w + 2, y + h + 2]; if (used.some(o => ov(o, q)) || !act && actB && ov(actB, q)) return; let c = k * .4; if (ui.some(o => ov(o, q)) || y < 3 || y + h > ch - 3) c += 30; if (ov(q, carB)) c += 4; for (const o of solid) if (o !== b && ov(o, q)) c += 7; if (o0(q, b)) c += 8; if (c < bs) { bs = c; best = [x, y, q]; } });
-    hits.push({ i, box: b }); if (!best || (bs >= 30 && !act) || (!act && bs >= (i.bonus ? 7 : 14))) return;
+    let best = null, bs = 1e9; cand.forEach(([x, y], k) => { x = Math.max(6, Math.min(cw - w - 6, x)); const q = [x - 2, y - 2, x + w + 2, y + h + 2]; if (used.some(o => ov(o, q)) || !act && actB && ov(actB, q)) return; let c = k * .4; if (ui.some(o => ov(o, q)) || y < 3 || y + h > ch - 3) c += 30; if (ov(q, carB)) c += 4; for (const o of solid) if (o !== b && ov(o, q)) { const mx = (o[0] + o[2]) / 2, my = (o[1] + o[3]) / 2; c += mx > q[0] && mx < q[2] && my > q[1] && my < q[3] ? 12 : 7; } if (o0(q, b)) c += 8; if (c < bs) { bs = c; best = [x, y, q]; } });
+    hits.push({ i, box: b }); if (!best || act && z < 1.25 && bs >= 12 && bs < 30 || (bs >= 30 && !act) || (!act && bs >= (i.bonus ? 7 : 14))) return;
     const [x, y, q] = best; used.push(q); hits.push({ i, box: q, lab: 1 });
     const col = done ? "#58c04d" : i.bonus ? "#c9a5ff" : i.n.city ? "#fff4d6" : KIND[s.kind][0];
     pixPanel(x, y, w, h, act ? "#fff4d6" : "#1b2647", col); if (gw) { cx.fillStyle = col; cx.fillRect(x + 2, y + 2, gw, h - 4); cx.fillStyle = "#1c1430"; cx.textAlign = "center"; cx.fillText(tag, x + 2 + gw / 2, y + h / 2 + 1); cx.textAlign = "left"; }
     cx.fillStyle = act ? "#1c1430" : i.bonus ? "#eadcff" : "#fff8e6"; cx.fillText(txt, x + gw + 8, y + h / 2 + 1);
     if (wx) { cx.fillStyle = "#0b1229"; cx.fillRect(x + w - ww - 1, y + 2, ww - 1, h - 4); cx.fillStyle = wxCol(wx); cx.fillText(wt, x + w - ww + 4, y + h / 2 + 1); }
   });
+  // หมุดโบนัสที่ถูกป้ายอื่นทับในมุมมองรวม: ครั้งต่อไปให้เลือกที่ว่างอื่น
+  if (z < 1.05 && !dlgOpen) items.forEach(i => { const b = i.bonus, c = b && [(i.box[0] + i.box[2]) / 2, (i.box[1] + i.box[3]) / 2]; if (!b || !b.o || !hits.some(h => h.lab && h.i !== i && c[0] > h.box[0] && c[0] < h.box[2] && c[1] > h.box[1] && c[1] < h.box[3])) return; b.skip = b.skip || new Set(); if (b.skip.size < 14) { b.skip.add(b.o + ""); b.o = null; } });
   // ป้ายทางหลวง
   SHIELD.forEach(q => { const x = SX(q.p[0]), y = SY(q.p[1]), f = fs - .5; cx.font = `900 ${f}px ${FONT}`; const w = cx.measureText(q[0]).width + 12, h = f * 1.6, b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (used.concat(solid, ui, [carB]).some(o => ov(o, b))) return; used.push(b); pixPanel(b[0], b[1], w, h, "#fffdf2", "#1c1b2b"); cx.fillStyle = "#1c1b2b"; cx.textAlign = "center"; cx.fillText(q[0], x, y + 1); cx.textAlign = "left"; });
   // ชื่อภูมิประเทศ
   PLACE.forEach(q => { const x = SX(q.p[0]), y = SY(q.p[1]), f = fs + .5; cx.font = `700 ${f}px ${FONT}`; const w = cx.measureText(q[0]).width, b = [x - w / 2, y - f * .8, x + w / 2, y + f * .8]; if (b[0] < 4 || b[2] > cw - 4 || used.concat(solid, ui).some(o => ov(o, b))) return; used.push(b); cx.lineWidth = 3.5; cx.lineJoin = "round"; cx.strokeStyle = "rgba(16,32,58,.78)"; cx.strokeText(q[0], b[0], y); cx.fillStyle = q[3]; cx.fillText(q[0], b[0], y); });
   $("#game").classList.toggle("zoomed", tgt.s > minS * 1.25); $("#zOut").disabled = tgt.s <= minS * 1.001; $("#zIn").disabled = tgt.s >= maxS * .999;
 }
+const isSel = i => selB ? i.bonus === selB : !!(i.n && i.n.s && i.n.s.id === st.active);
 const o0 = (a, b) => a[0] < b[2] - 6 && a[2] > b[0] + 6 && a[1] < b[3] - 6 && a[3] > b[1] + 6;
 let skip = 0;
 function loop(now) { requestAnimationFrame(loop); if (!ready || building || document.hidden || mg.on) return; const busy = drive.on || now - lastAct < 1500 || car.moving || sparks.length || Math.abs(cam.s / tgt.s - 1) > .002; if (!busy && (skip ^= 1)) return; draw(now); }
@@ -983,13 +990,17 @@ cv.addEventListener("pointermove", e => {
 });
 const up = e => { if (!ptr.has(e.pointerId)) return; const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (ptr.size) { if (down) down.p = null; return startG(); } g0 = null; if (e.type === "pointercancel") return; if (!moved || down && down.p && tgt.s <= minS * 1.02 && performance.now() - down.t < 350 && Math.hypot(p[0] - down.p[0], p[1] - down.p[1]) < 24) tap(down.p[0], down.p[1], down.hits); else if (Math.hypot(...vel) > 3) { tgt.x -= vel[0] * 7 / cam.s; tgt.y -= vel[1] * 7 / cam.s; clampCam(tgt); } };
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", e => { if (ptr.delete(e.pointerId) && !ptr.size) g0 = null; });
+let ghost = 0; cv.addEventListener("touchend", e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+cv.addEventListener("pointerup", () => { ghost = performance.now() + 450; });
+document.addEventListener("pointerdown", e => { if (e.target !== cv) ghost = 0; }, true);
+document.addEventListener("click", e => { if (e.target !== cv && performance.now() < ghost && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } ghost = 0; }, true);
 cv.addEventListener("wheel", e => { e.preventDefault(); const p = loc(e); zoomAt(p[0], p[1], Math.exp(-Math.max(-90, Math.min(90, e.deltaY)) * .0028), true); }, { passive: false });
 for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault());
 function tap(x, y, hs = hits) {
   let h = null, m = 1e9; for (const q of hs) { const b = q.box, dx = Math.max(b[0] - x, 0, x - b[2]), dy = Math.max(b[1] - y, 0, y - b[3]), d = Math.hypot(dx, dy) - (q.lab ? 2 : 0) + Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2) * .02; if (d < 12 && d < m) { m = d; h = q.i; } }
   if (!h) { sfx("dot"); const n = performance.now(); if (n - lastTap < 320) zoomAt(x, y, 1.8); lastTap = n; return; }
-  if (h.bonus) sfx("open"); if (h.bonus) return openBonusCard(h.bonus);
+  if (h.bonus) return focusStop(h.bonus);
   if (h.n.city) { sfx("tab"); const l = h.n.list; closeDlg(); fitBox(l.map(s => s.p), 76); tgt.s = Math.max(tgt.s, Math.min(maxS, cam.s * h.n.split * 1.35)); wake(); return; }
   focusStop(h.n.s);
 }
@@ -999,38 +1010,40 @@ function tap(x, y, hs = hits) {
 // ================================================================
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function putArt(el, art, night) { const s = SPR[art][night ? "night" : "day"], c = mkCanvas(s.w, s.h); c.getContext("2d").drawImage(s.c, 0, 0); el.replaceChildren(c); }
+// จุดที่กำลังดูอยู่: โบนัสหรือจุดแวะหลัก ใช้หน้าต่างและการซูมแบบเดียวกัน
+let selB = null; const curS = () => selB || byId(st.active), atP = s => s.bonus ? s.p1 : s.p;
 function focusStop(s, open = true, quiet) { if (!quiet) sfx("open");
   if (!ready && !$("#load").hidden && !s.p) return;
-  st.active = s.id; if (st.day !== "all" && st.day != s.day) { st.day = String(s.day); syncTabs(); } save(); syncBar(); if (!(gps.on && gps.pos)) car.t = s.d;
+  selB = s.bonus ? s : null; if (st.day !== "all" && st.day != s.day) { st.day = String(s.day); syncTabs(); } if (!s.bonus) { st.active = s.id; save(); if (!(gps.on && gps.pos)) car.t = s.d; } syncBar();
   if (open) openDlg(s);
   const side = cw >= 900 || short(), H = $("#dlg").offsetHeight, W = $("#dlg").offsetWidth, top = side && !short() ? 0 : $("#hud").getBoundingClientRect().bottom;
   const px = open && side ? (cw - W) / 2 : cw / 2, py = open ? (side ? ch * .54 : (top + ch - H) / 2 + 16) : ch / 2;
-  tgt.s = Math.max(minS * 3.1, Math.min(tgt.s, minS * 5)); while (tgt.s < maxS && STOPS.some(a => a.cluster === s.cluster && STOPS.some(b => b.id < a.id && b.cluster === a.cluster && Math.hypot(a.p[0] - b.p[0], (a.p[1] - b.p[1]) * 1.1) * tgt.s < modelW(tgt.s) * 1.1))) tgt.s *= 1.06; tgt.x = s.p[0] - (px - cw / 2) / tgt.s; tgt.y = s.p[1] - (py - ch / 2) / tgt.s; inset.b = open && !side ? H : inset.b; inset.r = open && side ? W : inset.r; hold = { x: tgt.x, y: tgt.y, s: tgt.s, until: performance.now() + 700 }; clampCam(tgt); wake();
+  tgt.s = Math.max(minS * 3.1, Math.min(tgt.s, minS * 5)); while (tgt.s < maxS && STOPS.some(a => a.cluster === s.cluster && STOPS.some(b => b.id < a.id && b.cluster === a.cluster && Math.hypot(a.p[0] - b.p[0], (a.p[1] - b.p[1]) * 1.1) * tgt.s < modelW(tgt.s) * 1.1))) tgt.s *= 1.06; const p = atP(s); tgt.x = p[0] - (px - cw / 2) / tgt.s; tgt.y = p[1] - (py - ch / 2) / tgt.s; inset.b = open && !side ? H : inset.b; inset.r = open && side ? W : inset.r; hold = { x: tgt.x, y: tgt.y, s: tgt.s, until: performance.now() + 700 }; clampCam(tgt); wake();
 }
 let typeT = 0, hold = null;
 function openDlg(s) {
   const d = $("#dlg"); if (!dlgOpen) st.tab = "info"; dlgOpen = true;
   const T3 = [["info", "ภาพรวม/ประวัติ"], ["menu", "เมนู/ไฮไลต์"], ["choice", "ตัวเลือก/หมายเหตุ"]];
-  d.innerHTML = `<div class="head"><div class="port"></div><div style="min-width:0;flex:1"><div class="tags"><span class="tag green">DAY ${s.day}</span><span class="tag ${tagCls(s.tagClass)}">${esc(s.tag)}</span><span>${esc(s.time)}</span></div><h2>${esc(s.name)}</h2></div><button class="btn x" aria-label="ปิด">✕</button></div>
+  d.innerHTML = `<div class="head"><div class="port"></div><div style="min-width:0;flex:1"><div class="tags"><span class="tag green">${s.bonus ? "★ BONUS" : "DAY " + s.day}</span><span class="tag ${tagCls(s.tagClass)}">${esc(s.tag)}</span><span>${s.bonus ? "ใกล้เส้นทาง Day " + s.day : esc(s.time)}</span></div><h2>${esc(s.bonus ? s.full : s.name)}</h2></div><button class="btn x" aria-label="ปิด">✕</button></div>
   <div class="dt" role="tablist">${T3.map(([k, t]) => `<button class="btn" role="tab" data-t="${k}">${t}</button>`).join("")}</div><div class="body"></div>
-  <div class="act"><button class="btn" data-go="-1" aria-label="จุดก่อนหน้า">◀</button><button class="btn" id="ck"></button><a class="btn sky" id="nav" target="_blank" rel="noopener">เปิด Maps</a><button class="btn" data-go="1" aria-label="จุดถัดไป">▶</button></div>`;
+  <div class="act"${s.bonus ? ` style="grid-template-columns:44px 1fr 44px"` : ""}><button class="btn" data-go="-1" aria-label="จุดก่อนหน้า">◀</button>${s.bonus ? "" : `<button class="btn" id="ck"></button>`}<a class="btn sky" id="nav" target="_blank" rel="noopener">เปิด Maps</a><button class="btn" data-go="1" aria-label="จุดถัดไป">▶</button></div>`;
   putArt(d.querySelector(".port"), s.art, tod > .5); d.querySelector(".x").onclick = closeDlg;
   d.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { st.tab = b.dataset.t; tabBody(s); });
-  d.querySelectorAll("[data-go]").forEach(b => b.onclick = () => step(+b.dataset.go)); d.querySelector("#ck").onclick = () => checkin(s);
+  d.querySelectorAll("[data-go]").forEach(b => b.onclick = () => s.bonus ? focusStop(BONUS[(BONUS.indexOf(s) + +b.dataset.go + BONUS.length) % BONUS.length]) : step(+b.dataset.go)); if (!s.bonus) d.querySelector("#ck").onclick = () => checkin(s);
   syncCk(s); tabBody(s); d.classList.add("open"); $("#game").classList.add("talk"); wake();
 }
 // จัดจุดที่เลือกไว้กลางพื้นที่ว่างระหว่างเมนูบนกับแถบล่าง (เฉพาะเมื่อจุดนั้นอยู่ในจอ)
 function centerStop(k) {
-  const p = byId(st.active).p, x = (p[0] - tgt.x) * tgt.s + cw / 2, y = (p[1] - tgt.y) * tgt.s + ch / 2; if (x < 0 || y < 0 || x > cw || y > ch || gps.on && gps.pos && gps.follow) return false;
+  const p = atP(curS()), x = (p[0] - tgt.x) * tgt.s + cw / 2, y = (p[1] - tgt.y) * tgt.s + ch / 2; if (x < 0 || y < 0 || x > cw || y > ch || gps.on && gps.pos && gps.follow) return false;
   const a = short() ? 0 : $("#hud").getBoundingClientRect().bottom, b = short() ? ch : $("#bar").getBoundingClientRect().top; hold = null; tgt.s = Math.min(maxS, tgt.s * k); tgt.x = p[0]; tgt.y = p[1] - ((a + b) / 2 + modelW(tgt.s) * (ch < 700 ? .55 : .3) - ch / 2) / tgt.s; clampCam(tgt); wake(); return true;
 }
 function closeDlg() { if (!dlgOpen) return; dlgOpen = false; if (tgt.s > minS * 1.25 && !drive.on) centerStop(1); clearInterval(typeT); $("#dlg").classList.remove("open"); $("#game").classList.remove("talk"); if ($("#dlg").contains(document.activeElement)) document.activeElement.blur(); wake(); }
-function syncCk(s) { const c = $("#ck"), on = st.checked[s.id]; c.className = "btn " + (on ? "done" : "green"); c.textContent = on ? "✓ เช็กอินแล้ว" : "เช็กอิน +100"; c.setAttribute("aria-pressed", !!on); $("#nav").href = navUrl(s); }
+function syncCk(s) { if (s.bonus) { $("#nav").href = navUrl(s); return; } const c = $("#ck"), on = st.checked[s.id]; c.className = "btn " + (on ? "done" : "green"); c.textContent = on ? "✓ เช็กอินแล้ว" : "เช็กอิน +100"; c.setAttribute("aria-pressed", !!on); $("#nav").href = navUrl(s); }
 function shopRow(k) { const d = SHOP_DETAILS[k]; return d ? `<button class="shop" data-shop="${esc(k)}"><span><b>${esc(d.name)}</b><small>${esc(d.badge)} • ${esc(d.hours)}</small></span><em>ดู ›</em></button>` : ""; }
 function tabBody(s) {
   clearInterval(typeT); const d = $("#dlg"), b = d.querySelector(".body"); d.querySelectorAll("[data-t]").forEach(x => { const on = x.dataset.t === st.tab; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); }); b.scrollTop = 0;
   if (st.tab === "info") {
-    b.innerHTML = `<p class="say"></p><dl class="fact"><dt>อากาศ</dt><dd class="wx">${wxLine(s)}</dd><dt>เวลาเปิด</dt><dd>${esc(s.open)}</dd><dt>ที่จอดรถ</dt><dd>${esc(s.parking)}</dd></dl><button class="shop" id="plg">${pixImg(GAME[s.id].ic, 38)}<span style="flex:1"><b>เล่นเกม: ${GAME[s.id].n}</b><small>ฆ่าเวลาบนรถ สำหรับคนนั่ง</small></span>${stars(gStar(s.id))}</button>${hereLink(placeOf(s))}${s.shopKeys ? `<h4>ร้านและจุดในโซนนี้</h4>` + s.shopKeys.map(shopRow).join("") : ""}`;
+    b.innerHTML = `<p class="say"></p><dl class="fact"><dt>อากาศ</dt><dd class="wx">${wxLine(s)}</dd><dt>เวลาเปิด</dt><dd>${esc(s.open)}</dd><dt>ที่จอดรถ</dt><dd>${esc(s.parking)}</dd></dl>${s.bonus ? "" : `<button class="shop" id="plg">${pixImg(GAME[s.id].ic, 38)}<span style="flex:1"><b>เล่นเกม: ${GAME[s.id].n}</b><small>ฆ่าเวลาบนรถ สำหรับคนนั่ง</small></span>${stars(gStar(s.id))}</button>`}${hereLink(placeOf(s))}${s.shopKeys ? `<h4>ร้านและจุดในโซนนี้</h4>` + s.shopKeys.map(shopRow).join("") : ""}`;
     const p = b.querySelector(".say"), seg = [...new Intl.Segmenter("th", { granularity: "grapheme" }).segment(s.overview)].map(x => x.segment); let n = calm ? seg.length : 0;
     const put = () => { p.innerHTML = esc(seg.slice(0, n).join("")) + `<span class="rest">${esc(seg.slice(n).join(""))}</span>`; if (n >= seg.length) clearInterval(typeT); n += 3; }; put(); if (!calm) typeT = setInterval(put, 30); p.onclick = () => { n = seg.length; put(); };
   } else if (st.tab === "menu") {
@@ -1052,14 +1065,11 @@ function openShop(k, back) {
   const d = SHOP_DETAILS[k];
   const m = modal(`<div class="head"><div style="min-width:0"><div class="tags"><span class="tag ${tagCls(d.badgeClass)}">${esc(d.badge)}</span></div><h2>${esc(d.name)}</h2></div><button class="btn x close" aria-label="ปิด">✕</button></div><div class="body"><p>${esc(d.desc)}</p><h4>เมนูเด็ด / ไฮไลต์</h4><ul>${d.menus.map(m => `<li>${esc(m)}</li>`).join("")}</ul><dl class="fact"><dt>เวลาเปิด</dt><dd>${esc(d.hours)}</dd><dt>ควรรู้</dt><dd>${esc(d.info)}</dd></dl>${hereLink(d.query)}</div><div class="foot"><button class="btn close">← กลับ</button><a class="btn sky" target="_blank" rel="noopener" href="${esc(shopUrl(k))}">เปิดใน Google Maps</a></div>`); if (back) m.querySelector(".foot .close").onclick = back;
 }
-function openBonusCard(b) {
-  const m = modal(`<div class="head"><div class="port"></div><div style="min-width:0"><div class="tags"><span class="tag">★ ${esc(b.tag)}</span></div><h2>${esc(b.full)}</h2></div><button class="btn x close" aria-label="ปิด">✕</button></div><div class="body"><p>${esc(b.desc)}</p><div class="fact" style="display:block">${esc(b.tip)}</div>${hereLink(b.q)}</div><div class="foot"><button class="btn close">← กลับ</button><a class="btn sky" target="_blank" rel="noopener" href="${esc(gPlace(b.q))}">เปิดใน Google Maps</a></div>`); putArt(m.querySelector(".port"), b.id);
-}
 function openBonus() {
   const m = modal(headTitle("★ BONUS QUEST") + `<div class="body"><h4>ที่เที่ยวใกล้เส้นทาง</h4>${BONUS.map(b => `<button class="shop" data-b="${b.id}"><span><b>${esc(b.full)}</b><small>${esc(b.tag)}</small></span><em>ดู ›</em></button>`).join("")}
   <h4>วันหยุดและเวลาปิดที่ต้องระวัง</h4><div class="warn"><b>อาทิตย์ 27 ธ.ค. โคราช</b><br>ขนมโอชิน และหนับโภชนา หยุดวันอาทิตย์<br><b>จันทร์ 28 ธ.ค. ขอนแก่น</b><br>ประสิทธิ์โภชนา, ประไพร, เฮือนคำนาง หยุดวันจันทร์<br><b>อังคาร 29 ธ.ค. อุดรธานี</b><br>คิงส์โอชา ปิด 10:30 น.</div>
   <h4>ลิงก์ Google Maps ล็อกเส้นทาง</h4>${[1, 2, 3, "all"].map(k => `<a class="shop" target="_blank" rel="noopener" href="${esc(DAYS[k].url)}"><span><b>${DAYS[k].label}</b><small>${DAYS[k].via} • ~${DAYS[k].km} กม. ขับราว ${DAYS[k].h} ชม.</small></span><em>เปิด ›</em></a>`).join("")}<p style="font-size:13px;color:var(--muted)">เวลาขับจาก Google Maps ไม่รวมเวลาแวะ ช่วงปีใหม่รถอาจติดกว่านี้</p></div>`);
-  m.querySelectorAll("[data-b]").forEach(x => x.onclick = () => openBonusCard(BONUS.find(b => b.id === x.dataset.b)));
+  m.querySelectorAll("[data-b]").forEach(x => x.onclick = () => { closeModal(); focusStop(BONUS.find(b => b.id === x.dataset.b)); });
 }
 function openMenu() {
   const m = modal(headTitle("QUEST LOG") + `<div class="body">${wxTable()}${[1, 2, 3].map(d => `<h4>Day ${d} • ${DAYS[d].date}</h4>` + STOPS.filter(s => s.day === d).map(s => `<button class="shop ${s.id === st.active ? "on" : ""}" data-j="${s.id}"><span><b>${s.id}. ${esc(s.name)}</b><small>${esc(s.time)}${s.core ? "" : " • จุดเสริม"}</small></span><em>${st.checked[s.id] ? "✓" : "ไป ›"}</em></button>`).join("")).join("")}<button class="btn" id="rst" style="margin:12px 0 4px;width:100%">ล้างข้อมูลเช็กอิน</button></div>`);
@@ -1078,14 +1088,13 @@ function checkin(s) {
   sfx(b > a ? "level" : "coin"); if (!calm) burst(SX(s.p[0]), SY(s.p[1]) - 30);
   toast(count() === 12 ? "QUEST COMPLETE!" : b > a ? "LEVEL UP!" : "+100 XP", count() === 12 ? "เก็บครบ 12 จุดแล้ว!" : b > a ? LEVELS[b - 1] : "เช็กอิน " + s.short);
 }
-function syncTabs() { document.querySelectorAll("#tabs [data-day]").forEach(b => { const on = b.dataset.day === String(st.day); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); $("#bCore").classList.toggle("on", st.core); $("#bCore").setAttribute("aria-pressed", st.core); const d = DAYS[st.day]; $("#routeBtn").href = d.url; $("#routeBtn").innerHTML = `<span>▲</span><span class="l">${d.label}</span>`; $("#routeBtn").setAttribute("aria-label", "เปิดเส้นทาง " + d.label); }
-function syncBar() { const s = byId(st.active); $("#cur small").textContent = `Day ${s.day} • จุดที่ ${s.id}/12`; $("#cur b").textContent = labelOf(s); $("#cur").setAttribute("aria-label", "เปิดรายละเอียด " + s.short); }
-function step(d) { const l = st.core ? STOPS.filter(s => s.core) : STOPS; let i = l.findIndex(s => s.id === st.active); if (i < 0) i = l.findIndex(s => s.id > st.active) - (d > 0 ? 1 : 0); if (st.day !== "all") { st.day = "all"; syncTabs(); } focusStop(l[(i + d + l.length) % l.length]); }
-document.querySelectorAll("#tabs [data-day]").forEach(b => b.onclick = () => { st.day = b.dataset.day; closeDlg(); if (st.day !== "all" && byId(st.active).day != st.day) { const s = STOPS.find(q => q.day == st.day); st.active = s.id; if (!(gps.on && gps.pos)) car.t = s.d || 0; save(); syncBar(); } syncTabs(); fitDay(); });
-$("#bCore").onclick = () => { st.core = !st.core; syncTabs(); wake(); toast(st.core ? "CORE ONLY" : "ALL STOPS", st.core ? "แสดงเฉพาะจุดหลัก" : "แสดงครบทุกจุด"); };
+function syncTabs() { document.querySelectorAll("#tabs [data-day]").forEach(b => { const on = b.dataset.day === String(st.day); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); const d = DAYS[st.day]; $("#routeBtn").href = d.url; $("#routeBtn").innerHTML = `<span>▲</span><span class="l">${d.label}</span>`; $("#routeBtn").setAttribute("aria-label", "เปิดเส้นทาง " + d.label); }
+function syncBar() { const s = curS(); if (s.bonus) { $("#cur small").textContent = "★ จุดโบนัส"; $("#cur b").textContent = s.name; $("#cur").setAttribute("aria-label", "เปิดรายละเอียด " + s.full); return; } $("#cur small").textContent = `Day ${s.day} • จุดที่ ${s.id}/12`; $("#cur b").textContent = labelOf(s); $("#cur").setAttribute("aria-label", "เปิดรายละเอียด " + s.short); }
+function step(d) { const l = STOPS; let i = l.findIndex(s => s.id === st.active); if (i < 0) i = l.findIndex(s => s.id > st.active) - (d > 0 ? 1 : 0); if (st.day !== "all") { st.day = "all"; syncTabs(); } focusStop(l[(i + d + l.length) % l.length]); }
+document.querySelectorAll("#tabs [data-day]").forEach(b => b.onclick = () => { st.day = b.dataset.day; closeDlg(); selB = null; syncBar(); if (st.day !== "all" && byId(st.active).day != st.day) { const s = STOPS.find(q => q.day == st.day); st.active = s.id; if (!(gps.on && gps.pos)) car.t = s.d || 0; save(); syncBar(); } syncTabs(); fitDay(); });
 $("#zIn").onclick = () => { if (!(ready && !drive.on && !dlgOpen && centerStop(1.5))) zoomAt(cw / 2, ch / 2, 1.5); }; $("#zOut").onclick = () => zoomAt(cw / 2, ch / 2, 1 / 1.5);
-$("#zAll").onclick = () => { ptr.clear(); g0 = null; gps.follow = false; syncGps(); st.day = "all"; closeDlg(); syncTabs(); fitAll(); };
-$("#bHelp").onclick = openHelp; $("#bBonus").onclick = openBonus; $("#bMenu").onclick = openMenu; $("#bPrev").onclick = () => step(-1); $("#bNext").onclick = () => step(1); $("#cur").onclick = () => focusStop(byId(st.active));
+$("#zAll").onclick = () => { ptr.clear(); g0 = null; gps.follow = false; syncGps(); st.day = "all"; closeDlg(); selB = null; syncBar(); syncTabs(); fitAll(); };
+$("#bHelp").onclick = openHelp; $("#bBonus").onclick = openBonus; $("#bMenu").onclick = openMenu; $("#bPrev").onclick = () => step(-1); $("#bNext").onclick = () => step(1); $("#cur").onclick = () => focusStop(curS());
 
 // ================================================================
 // SOUND: ชิปทูน 8-bit สังเคราะห์สดด้วย WebAudio (ไม่มีไฟล์เสียง)
@@ -1155,7 +1164,7 @@ const DRIVE_SEC = 62, order = () => STOPS.slice().sort((a, b) => a.d - b.d || a.
 const driveHour = () => 6.2 + 13.6 * Math.min(1, drive.d / road.total);
 const phase = h => h < 5 || h >= 19 ? "ค่ำ" : h < 9 ? "เช้า" : h < 12 ? "สาย" : h < 16 ? "บ่าย" : "เย็น";
 function startDrive() {
-  if (!ready || building) return; closeDlg(); if (!$("#modal").hidden) closeModal(); st.day = "all"; syncTabs();
+  if (!ready || building) return; closeDlg(); selB = null; if (!$("#modal").hidden) closeModal(); st.day = "all"; syncTabs();
   Object.assign(drive, { on: true, d: 0, i: 0, wait: .8, pause: false, x: 1, end: 0, at: null, txt: "" }); car.d = car.t = 0; car.face = 1; smoke.length = 0;
   $("#game").classList.add("driving"); $("#drv").hidden = false; syncDrive(); sfx("horn"); $("#dPlay").focus({ preventScroll: true }); wake();
 }
@@ -1583,7 +1592,7 @@ function clock() { const d = new Date(); $("#clk").textContent = String(d.getHou
 // BOOT
 // ================================================================
 let rz = 0;
-addEventListener("resize", () => { if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
+addEventListener("resize", () => { BONUS.forEach(b => { b.skip = b.o = null; }); if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
 const t00 = performance.now();
 (async () => {
   try {
