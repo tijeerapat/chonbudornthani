@@ -113,6 +113,7 @@ h2{margin:3px 0 0;font-size:17px;line-height:1.35;font-weight:800;text-wrap:bala
 @keyframes pop{0%{transform:translate(-50%,-30%) scale(.7)}60%{transform:translate(-50%,-56%) scale(1.06)}}
 .lg{display:flex;align-items:center;gap:9px;margin:5px 0;font-size:14px}.lg i{flex:none;width:26px;height:14px;border:2px solid var(--ink);box-shadow:0 0 0 1px var(--line)}
 #load{position:absolute;inset:0;z-index:90;background:#14203a;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px}
+#load.go{background:rgba(13,21,42,.62);cursor:pointer}#load.go .bar,#load.go #loadT{display:none}#start{padding:12px 22px;font-size:18px;background:var(--gold);color:#1c1430;animation:startP 1.2s ease-in-out infinite}#start small{display:block;font-size:13px;font-weight:700;margin-top:2px}@keyframes startP{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#start{animation:none}}
 #load .px{font-size:14px;color:var(--gold);line-height:1.8}#load .bar{width:240px;height:18px;border:3px solid var(--line);padding:2px;background:#0a1029}#load i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#ff5a4a 0 8px,#d8342c 8px 10px)}
 /* เมนูขนาดกะทัดรัด */
 #hud{padding:5px 6px;border-width:2px;box-shadow:0 0 0 2px var(--ink),0 5px 0 2px rgba(8,12,28,.3);max-width:440px}#hud h1{font-size:9px}#hud .sub{font-size:12px;margin-top:1px}#xp .bar{height:7px;margin-top:3px}#bBonus{min-height:34px;font-size:12px;padding:2px 8px}
@@ -150,7 +151,7 @@ h2{margin:3px 0 0;font-size:17px;line-height:1.35;font-weight:800;text-wrap:bala
   <div id="modal" class="modal" hidden></div>
   <section id="mg" role="dialog" aria-label="มินิเกม" hidden></section>
   <div id="toast" class="frame" role="status" hidden></div>
-  <div id="load"><div class="px">CHONBUDORNTHANI<br>ROAD TRIP</div><div class="bar"><i id="loadB"></i></div><div id="loadT">กำลังโหลดแผนที่</div></div>
+  <div id="load"><div class="px">CHONBUDORNTHANI<br>ROAD TRIP</div><div class="bar"><i id="loadB"></i></div><div id="loadT">กำลังโหลดแผนที่</div><button class="btn" id="start" hidden>▶ แตะเพื่อเริ่มทริป<small>♪ มีเพลงประกอบ</small></button></div>
 </main>
 <script>
 "use strict";
@@ -690,15 +691,15 @@ const DAYS = {
 };
 // m = ตำแหน่งโมเดลบนแผนที่เกม (ขยายระยะในเมืองให้แตะง่าย), r = จุดจอดบนถนน, q = ชื่อที่ใช้นำทางจริง
 const MAPCFG = {
-  1: { m: [13.24, 101.24], r: [13.37, 100.99], art: "chonburi", nw: -1, q: "ศาลากลางจังหวัดชลบุรี", tod: 0 },
+  1: { m: [13.29, 101.22], r: [13.37, 100.99], art: "chonburi", nw: -1, q: "ศาลากลางจังหวัดชลบุรี", tod: 0 },
   2: { m: [13.84, 100.93], r: [13.69, 101.08], art: "banmai", nw: 0, q: "ตลาดบ้านใหม่ 100 ปี ฉะเชิงเทรา", tod: 0 },
   3: { m: [14.24, 101.62], r: [14.19, 101.9], art: "tunnel", nw: 2, q: "ผาเก็บตะวัน วังน้ำเขียว นครราชสีมา", tod: 0 },
-  4: { m: [15.04, 101.80], r: [14.86, 102.07], art: "fifo", nw: 3, q: "ไฟโฟ โอลด์ทาวน์ คาเฟ่ แอนด์ ฟลอรัล นครราชสีมา", tod: .4 },
-  5: { m: [14.84, 102.36], r: [14.98, 102.1], art: "koratnight", nw: 3, tod: 1, nav: { A: "ตลาดเซฟวัน นครราชสีมา", B: "ถนนจอมพล ในเมือง นครราชสีมา" }, optName: { A: "ตลาดเซฟวัน", B: "ย่านช้างเผือก" } },
-  6: { m: [16.30, 103.05], r: [16.33, 102.81], art: "noodle", nw: 2, q: "บ้านเฮง ถนนกลางเมือง ขอนแก่น", tod: 0 },
-  7: { m: [16.61, 102.56], r: [16.45, 102.83], art: "craft", nw: 2, q: "โคลัมโบ คราฟ วิลเลจ ขอนแก่น", tod: 0 },
-  8: { m: [16.24, 102.56], r: [16.38, 102.82], art: "chedi", nw: 2, q: "บึงแก่นนคร ขอนแก่น", tod: .5 },
-  9: { m: [16.59, 103.08], r: [16.5, 102.84], art: "tontann", nw: 2, tod: 1, nav: { tontann: "ตลาดต้นตาล ขอนแก่น", kangsadan: "ตลาดกังสดาลไนท์ ขอนแก่น", "62blocs": "ตลาด 62 บล็อก ขอนแก่น" }, optName: { tontann: "ตลาดต้นตาล", kangsadan: "กังสดาลไนท์", "62blocs": "62 บล็อก" } },
+  4: { m: [14.93, 102.38], r: [14.86, 102.07], c: [14.98, 102.105], art: "fifo", nw: 3, q: "ไฟโฟ โอลด์ทาวน์ คาเฟ่ แอนด์ ฟลอรัล นครราชสีมา", tod: .4 },
+  5: { m: [15.0, 101.80], r: [14.962, 102.053], art: "koratnight", nw: 3, tod: 1, nav: { A: "ตลาดเซฟวัน นครราชสีมา", B: "ถนนจอมพล ในเมือง นครราชสีมา" }, optName: { A: "ตลาดเซฟวัน", B: "ย่านช้างเผือก" } },
+  6: { m: [16.59, 103.08], r: [16.33, 102.81], c: [16.44, 102.83], art: "noodle", nw: 2, q: "บ้านเฮง ถนนกลางเมือง ขอนแก่น", tod: 0 },
+  7: { m: [16.61, 102.56], r: [16.45, 102.83], c: [16.48, 102.83], art: "craft", nw: 2, q: "โคลัมโบ คราฟ วิลเลจ ขอนแก่น", tod: 0 },
+  8: { m: [16.30, 103.05], r: [16.38, 102.82], c: [16.38, 102.82], art: "chedi", nw: 2, q: "บึงแก่นนคร ขอนแก่น", tod: .5 },
+  9: { m: [16.24, 102.56], r: [16.5, 102.84], c: [16.40, 102.82], art: "tontann", nw: 2, tod: 1, nav: { tontann: "ตลาดต้นตาล ขอนแก่น", kangsadan: "ตลาดกังสดาลไนท์ ขอนแก่น", "62blocs": "ตลาด 62 บล็อก ขอนแก่น" }, optName: { tontann: "ตลาดต้นตาล", kangsadan: "กังสดาลไนท์", "62blocs": "62 บล็อก" } },
   10: { m: [16.95, 102.60], r: [16.86, 102.86], art: "chicken", nw: 0, q: "ไก่ย่างวรรณา เขาสวนกวาง ขอนแก่น", tod: 0 },
   11: { m: [17.50, 102.52], r: [17.33, 102.82], art: "udonmuseum", nw: 1, q: "ข้าวเปียกเส้น ถนนศรีสุข ซอย 4 อุดรธานี", tod: 0 },
   12: { m: [17.44, 103.06], r: [17.413, 102.79], art: "duck", nw: 1, q: "สวนสาธารณะหนองประจักษ์ อุดรธานี", tod: .4 }
@@ -729,23 +730,22 @@ async function loadWx() {   // ดึงค่าล่าสุด ถ้าไ
 const wxLine = s => { const w = wxOf(s); return `${w.now != null ? `ตอนนี้ <b>${Math.round(w.now)}°C</b> • ` : ""}${26 + s.day} ธ.ค. <b>${wxTrip(w, s.day)}</b>${s.wxName ? ` (แถว${s.wxName})` : ""}`; };
 const wxTable = () => `<h4>อากาศวันเดินทาง</h4><dl class="fact wxt">${[["chon", 1], ["paet", 1], ["wang", 1], ["korat", 1], ["kk", 2], ["ksk", 3], ["udon", 3]].map(([k, d]) => `<dt>${WX[k].n}</dt><dd>${26 + d} ธ.ค. <b>${wxTrip(WX[k], d)}</b>${WX[k].now != null ? ` • ตอนนี้ ${Math.round(WX[k].now)}°` : ` • ปกติ ${WX[k].avg[0]}–${WX[k].avg[1]}°`}</dd>`).join("")}</dl><p style="font-size:13px;color:var(--muted)">${wxLive ? "พยากรณ์ล่าสุด" : "ยังดึงค่าล่าสุดไม่ได้ ใช้พยากรณ์ที่บันทึกไว้เมื่อ 22 ธ.ค."} • ข้อมูล Open-Meteo.com</p>`;
 const CITY = { korat: ["โคราช", "koratnight"], khonkaen: ["ขอนแก่น", "chedi"], udon: ["อุดรธานี", "duck"] };
-const BX = {"phimai":{"wx":"korat","wn":"โคราช","open":"ทุกวัน ราว 07:00–18:00 น. (บางแหล่งว่า 07:30–17:30)","parking":"เช็กจุดจอดหน้าอุทยานฯ เมื่อไปถึง","hl":["ปราสาทหินแบบเขมรกลุ่มใหญ่ที่สุดในไทย","ประตูและตัวปราสาทหันไปทางทิศใต้ ต่างจากปราสาทเขมรส่วนใหญ่","ไทรงาม ต้นไทรอายุกว่า 350 ปี อยู่ใน อ.พิมาย เหมือนกัน"],"mn":["ผัดหมี่พิมาย ของขึ้นชื่อประจำเมือง","ค่าเข้าคนไทย 20 บาท"],"ch":"แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น แยกจาก ทล.2 ราว 10 กม. ถ้ามีเวลาต่อไทรงามได้","nt":"เดินกลางแจ้ง แดดแรงช่วงเที่ยง ไปเช้าจะสบายกว่า"},"banchiang":{"wx":"udon","wn":"อุดรธานี","open":"พุธ–อาทิตย์ 09:00–16:00 น. ⚠ วันที่ 29 ธ.ค. เป็นวันอังคาร น่าจะปิด","parking":"เช็กจุดจอดกับพิพิธภัณฑ์เมื่อไปถึง","hl":["หม้อดินเผาเขียนลายสีแดงอายุหลายพันปี","หลุมขุดค้นจำลองในพิพิธภัณฑ์","มรดกโลกทางวัฒนธรรมของอุดรธานี"],"mn":["ค่าเข้าคนไทย 30 บาท","โทรถาม 042-208-340"],"ch":"ห่างตัวเมืองอุดรฯ ราว 55 กม. เหมาะถ้าอยู่ต่อถึงวันพุธที่ 30 ธ.ค.","nt":"ข้อมูลล่าสุดที่พบระบุว่าปิดวันจันทร์และอังคาร วันที่ 29 ธ.ค. เป็นวันอังคาร จึงน่าจะปิด โทรเช็กก่อนไป"},"lalinna":{"wx":"wang","wn":"วังน้ำเขียว","open":"ทุกวัน 08:00–20:00 น.","parking":"ลานจอดกว้าง (จากรีวิว)","hl":["เค้กหม้อแกง รีวิวบอกว่าต้องสั่ง ไม่หวานจัด","น้ำพริกหลนปู","ข้าวไข่ข้นเบคอน","ปลากะพงทอดน้ำปลา","Lalinna Sky สมูทตี้อะโวคาโด"],"mn":["ข้าวผัดกระเทียมกุ้ง ผัดไทยกุ้งสด ต้มแซ่บกระดูกอ่อน","เค้กส้ม เค้กมะพร้าว","มัทฉะ ชาผลไม้ ลาเต้เย็น","ถ่ายรูปสะพานขาว ทุ่งหญ้า และสวนดอกไม้หลังร้าน"],"ch":"แวะได้ใน Day 1 ก่อนถึงอุโมงค์ทับลาน ถ้าเพิ่งกินที่ตลาดบ้านใหม่มา แวะแค่กาแฟก็พอ","nt":"ร้านอยู่ฝั่งขาเข้าปราจีนบุรี คนละฝั่งกับขาที่เราขึ้นไปโคราช ต้องหาจุดกลับรถ เมนูมาจากรีวิว อาจเปลี่ยนได้ โทร 080-302-2200"},"woodland":{"wx":"kk","wn":"ขอนแก่น","open":"ทุกวัน 10:00–22:00 น.","parking":"เช็กกับร้าน โทร 097-398-9991","hl":["อาคารไม้กับกระจกบานใหญ่ ถ่ายรูปสวย","สวนต้นไม้และละอองหมอก","หมู่บ้านเป็ดคอลดั๊ก"],"mn":["กาแฟ Thong-muan และ Choco Peanut Butter","Toobtub Affogato","Mango & Passionfruit Cake","ทาร์ตไข่และครัวซองต์"],"ch":"แวะได้ใน Day 2 ตอนเย็น หรือ Day 3 หลัง 10:00 น. ก่อนขึ้นไปอุดรฯ มีทั้งโซนคาเฟ่และโซนร้านอาหาร","nt":"อยู่ริมถนนเลี่ยงเมืองฝั่งขาไปอุดรฯ ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป"},"expo":{"wx":"udon","wn":"อุดรธานี","open":"ทุกวัน 08:00–20:00 น. ถึง 14 มี.ค. 2570","parking":"มีหลายลาน มีข่าวว่า P2 และ P4 จอดฟรี และมีรถรับส่งเข้างาน","hl":["สวนนานาชาติ 32 สวน จาก 17 ประเทศ","อาคารเรือนกระจก","การแสดงศิลปวัฒนธรรมอีสาน","รถรางไฟฟ้าฟรีในงาน"],"mn":["ผู้ใหญ่ 199 บาท","เด็กไม่เกิน 15 ปี และผู้สูงอายุ เข้าฟรี","ตลาดชุมชนริมน้ำ"],"ch":"แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน ไปเช้าหรือบ่ายแก่จะไม่ร้อน","nt":"ค่าจอดและจุดจอดแต่ละข่าวบอกไม่ตรงกัน เช็กกับเพจงานก่อนไป ช่วงหยุดปีใหม่คนอาจเยอะ"},"kkzoo":{"wx":"ksk","wn":"เขาสวนกวาง","open":"ทุกวัน 08:00–18:00 น. (บางแหล่งว่าปิด 16:30)","parking":"มีที่จอดรถ ค่าจอดรถยนต์ราว 50 บาท","hl":["สกายวอล์กชมสัตว์แอฟริกาจากมุมสูง","ทุ่งกวาง ให้อาหารได้ใกล้ชิด","สิงโตขาว แรดขาว ฮิปโปแคระ และเมียร์แคต","กรงนกแบบเดินเข้าไปได้"],"mn":["ผู้ใหญ่ 100 บาท เด็ก 20 บาท","มีรถนำเที่ยวในสวนสัตว์"],"ch":"แวะได้ใน Day 3 คู่กับไก่ย่างวรรณา เขาสวนกวาง ควรเผื่อ 2–3 ชั่วโมง","nt":"ราคาและเวลาปิดแต่ละแหล่งไม่ตรงกัน โทรเช็ก 086-455-6341"},"phuphrabat":{"wx":"udon","wn":"อุดรธานี","open":"เช็กเวลากับอุทยานฯ ก่อนไป","parking":"เช็กจุดจอดกับอุทยานฯ เมื่อไปถึง","hl":["หอนางอุสา เพิงหินรูปดอกเห็ด","ใบเสมาหินสมัยทวารวดี","มรดกโลกทางวัฒนธรรม ขึ้นทะเบียนปี 2567"],"mn":["ใส่รองเท้าเดินสบาย","พกน้ำดื่มและหมวก"],"ch":"อยู่ อ.บ้านผือ ไกลจากเส้นทาง เหมาะถ้าอยู่อุดรฯ ต่ออีกวัน เดินเฉพาะจุดเด่นใช้ราว 1–2 ชั่วโมง","nt":"พื้นที่กว้างและร้อน ควรไปช่วงเช้าหรือบ่ายแก่"}};
-const NUDGE = [.5, .9, 1.3, 1.7, 2.2, 2.7].flatMap(r => [2, 1, 3, 0, 4, 7, 5, 6].map(i => [Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]));
+const BX = {"phimai":{"wx":"korat","wn":"โคราช","open":"ทุกวัน ราว 07:00–18:00 น. (บางแหล่งว่า 07:30–17:30)","parking":"เช็กจุดจอดหน้าอุทยานฯ เมื่อไปถึง","hl":["ปราสาทหินแบบเขมรกลุ่มใหญ่ที่สุดในไทย","ประตูและตัวปราสาทหันไปทางทิศใต้ ต่างจากปราสาทเขมรส่วนใหญ่","ไทรงาม ต้นไทรอายุกว่า 350 ปี อยู่ใน อ.พิมาย เหมือนกัน"],"mn":["ผัดหมี่พิมาย ของขึ้นชื่อประจำเมือง","ค่าเข้าคนไทย 20 บาท"],"ch":"แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น แยกจาก ทล.2 ราว 10 กม. ถ้ามีเวลาต่อไทรงามได้","nt":"เดินกลางแจ้ง แดดแรงช่วงเที่ยง ไปเช้าจะสบายกว่า"},"banchiang":{"wx":"udon","wn":"อุดรธานี","open":"พุธ–อาทิตย์ 09:00–16:00 น. ⚠ วันที่ 29 ธ.ค. เป็นวันอังคาร น่าจะปิด","parking":"เช็กจุดจอดกับพิพิธภัณฑ์เมื่อไปถึง","hl":["หม้อดินเผาเขียนลายสีแดงอายุหลายพันปี","หลุมขุดค้นจำลองในพิพิธภัณฑ์","มรดกโลกทางวัฒนธรรมของอุดรธานี"],"mn":["ค่าเข้าคนไทย 30 บาท","โทรถาม 042-208-340"],"ch":"ห่างตัวเมืองอุดรฯ ราว 55 กม. เหมาะถ้าอยู่ต่อถึงวันพุธที่ 30 ธ.ค.","nt":"ข้อมูลล่าสุดที่พบระบุว่าปิดวันจันทร์และอังคาร วันที่ 29 ธ.ค. เป็นวันอังคาร จึงน่าจะปิด โทรเช็กก่อนไป"},"lalinna":{"wx":"wang","wn":"วังน้ำเขียว","open":"ทุกวัน 08:00–20:00 น.","parking":"ลานจอดกว้าง (จากรีวิว)","hl":["เค้กหม้อแกง รีวิวบอกว่าต้องสั่ง ไม่หวานจัด","น้ำพริกหลนปู","ข้าวไข่ข้นเบคอน","ปลากะพงทอดน้ำปลา","Lalinna Sky สมูทตี้อะโวคาโด"],"mn":["ข้าวผัดกระเทียมกุ้ง ผัดไทยกุ้งสด ต้มแซ่บกระดูกอ่อน","เค้กส้ม เค้กมะพร้าว","มัทฉะ ชาผลไม้ ลาเต้เย็น","ถ่ายรูปสะพานขาว ทุ่งหญ้า และสวนดอกไม้หลังร้าน"],"ch":"แวะได้ใน Day 1 หลังผ่านอุโมงค์ทับลาน ถ้าเพิ่งกินที่ตลาดบ้านใหม่มา แวะแค่กาแฟก็พอ","nt":"ร้านอยู่ฝั่งขาเข้าปราจีนบุรี คนละฝั่งกับขาที่เราขึ้นไปโคราช ต้องหาจุดกลับรถ เมนูมาจากรีวิว อาจเปลี่ยนได้ โทร 080-302-2200"},"woodland":{"wx":"kk","wn":"ขอนแก่น","open":"ทุกวัน 10:00–22:00 น.","parking":"เช็กกับร้าน โทร 097-398-9991","hl":["อาคารไม้กับกระจกบานใหญ่ ถ่ายรูปสวย","สวนต้นไม้และละอองหมอก","หมู่บ้านเป็ดคอลดั๊ก"],"mn":["กาแฟ Thong-muan และ Choco Peanut Butter","Toobtub Affogato","Mango & Passionfruit Cake","ทาร์ตไข่และครัวซองต์"],"ch":"แวะได้ใน Day 2 ตอนเย็น หรือ Day 3 หลัง 10:00 น. ก่อนขึ้นไปอุดรฯ มีทั้งโซนคาเฟ่และโซนร้านอาหาร","nt":"อยู่ริมถนนเลี่ยงเมืองฝั่งขาไปอุดรฯ ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป"},"expo":{"wx":"udon","wn":"อุดรธานี","open":"ทุกวัน 08:00–20:00 น. ถึง 14 มี.ค. 2570","parking":"มีหลายลาน มีข่าวว่า P2 และ P4 จอดฟรี และมีรถรับส่งเข้างาน","hl":["สวนนานาชาติ 32 สวน จาก 17 ประเทศ","อาคารเรือนกระจก","การแสดงศิลปวัฒนธรรมอีสาน","รถรางไฟฟ้าฟรีในงาน"],"mn":["ผู้ใหญ่ 199 บาท","เด็กไม่เกิน 15 ปี และผู้สูงอายุ เข้าฟรี","ตลาดชุมชนริมน้ำ"],"ch":"แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน ไปเช้าหรือบ่ายแก่จะไม่ร้อน","nt":"ค่าจอดและจุดจอดแต่ละข่าวบอกไม่ตรงกัน เช็กกับเพจงานก่อนไป ช่วงหยุดปีใหม่คนอาจเยอะ"},"kkzoo":{"wx":"ksk","wn":"เขาสวนกวาง","open":"ทุกวัน 08:00–18:00 น. (บางแหล่งว่าปิด 16:30)","parking":"มีที่จอดรถ ค่าจอดรถยนต์ราว 50 บาท","hl":["สกายวอล์กชมสัตว์แอฟริกาจากมุมสูง","ทุ่งกวาง ให้อาหารได้ใกล้ชิด","สิงโตขาว แรดขาว ฮิปโปแคระ และเมียร์แคต","กรงนกแบบเดินเข้าไปได้"],"mn":["ผู้ใหญ่ 100 บาท เด็ก 20 บาท","มีรถนำเที่ยวในสวนสัตว์"],"ch":"แวะได้ใน Day 3 คู่กับไก่ย่างวรรณา เขาสวนกวาง ควรเผื่อ 2–3 ชั่วโมง","nt":"ราคาและเวลาปิดแต่ละแหล่งไม่ตรงกัน โทรเช็ก 086-455-6341"},"phuphrabat":{"wx":"udon","wn":"อุดรธานี","open":"เช็กเวลากับอุทยานฯ ก่อนไป","parking":"เช็กจุดจอดกับอุทยานฯ เมื่อไปถึง","hl":["หอนางอุสา เพิงหินรูปดอกเห็ด","ใบเสมาหินสมัยทวารวดี","มรดกโลกทางวัฒนธรรม ขึ้นทะเบียนปี 2567"],"mn":["ใส่รองเท้าเดินสบาย","พกน้ำดื่มและหมวก"],"ch":"อยู่ อ.บ้านผือ ไกลจากเส้นทาง เหมาะถ้าอยู่อุดรฯ ต่ออีกวัน เดินเฉพาะจุดเด่นใช้ราว 1–2 ชั่วโมง","nt":"พื้นที่กว้างและร้อน ควรไปช่วงเช้าหรือบ่ายแก่"}};
+const NUDGE = [[0, 0]]; for (let r = .35; r < 9; r += .15) for (let i = 0; i < 16; i++) NUDGE.push([Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r]);   // เรียงใกล้ไปไกล
 const BONUS = [
-  { id: "phimai", day: 2, nw: 0, m: [15.42, 102.86], name: "พิมาย", full: "อุทยานประวัติศาสตร์พิมาย", tag: "ปราสาทหินโคราช", q: "อุทยานประวัติศาสตร์พิมาย", desc: "ปราสาทหินทรายศิลปะเขมรเก่าแก่ บรรยากาศร่มรื่น แยกจาก ทล.2 มิตรภาพราว 10 กม.", tip: "แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น" },
-  { id: "banchiang", day: 3, nw: 1, m: [16.78, 103.2], at: [17.407, 103.236], name: "บ้านเชียง", full: "แหล่งโบราณคดีบ้านเชียง", tag: "มรดกโลกทางวัฒนธรรม", q: "พิพิธภัณฑสถานแห่งชาติ บ้านเชียง อุดรธานี", desc: "แหล่งโบราณคดียุคก่อนประวัติศาสตร์ มีชื่อเสียงเรื่องหม้อดินเผาเขียนลายสีแดง", tip: "พิพิธภัณฑ์ปิดวันจันทร์ ส่วนวันอังคารข้อมูลไม่ตรงกัน วันที่ 29 ธ.ค. เป็นวันอังคาร โทรเช็กก่อนไป" },
-  { id: "lalinna", day: 1, nw: 1, m: [13.6, 102.6], at: [14.3203, 101.8364], name: "Lalinna", full: "Lalinna Cafe & Restaurant", tag: "คาเฟ่สวนดอกไม้ • ริม ทล.304", q: "Lalinna cafe & restaurant ทล.304 นาดี ปราจีนบุรี", desc: "คาเฟ่และร้านอาหารในสวนดอกไม้ อยู่ริม ทล.304 แถว กม.80 อ.นาดี ปราจีนบุรี ก่อนขึ้นเขาไปอุโมงค์ทับลานและวังน้ำเขียว", tip: "เปิดราว 08:00–20:00 น. แวะได้ใน Day 1 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
-  { id: "woodland", day: 2, nw: 1, m: [15.8, 103.2], at: [16.5095, 102.8132], name: "Woodland", full: "Woodland 230 ขอนแก่น", tag: "คาเฟ่เปิดใหม่ • เลี่ยงเมืองขอนแก่น", q: "Woodland230 Restaurant and Cafe ขอนแก่น", desc: "คาเฟ่และร้านอาหารเปิดใหม่ปี 2569 ริมถนนเลี่ยงเมือง อาคารไม้กับกระจกบานใหญ่ รายล้อมด้วยต้นไม้และละอองหมอก มีหมู่บ้านเป็ดคอลดั๊กให้ถ่ายรูป", tip: "เปิดทุกวัน 10:00–22:00 น. อยู่ฝั่งขาไปอุดรฯ แวะได้ใน Day 2 หรือเช้า Day 3 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
-  { id: "expo", day: 3, nw: 1, m: [17.2, 102.05], at: [17.4596, 102.7972], name: "พืชสวนโลก", full: "พืชสวนโลก อุดรธานี 2569", tag: "งานใหญ่ • ถึง 14 มี.ค. 2570", q: "งานมหกรรมพืชสวนโลกอุดรธานี ปี 2569", desc: "งานพืชสวนระดับโลกริมหนองแด ต.กุดสระ มีสวนนานาชาติ และเรือนกระจก จัด 1 พ.ย. 2569 ถึง 14 มี.ค. 2570", tip: "เปิดทุกวัน 08:00–20:00 น. ผู้ใหญ่ 199 บาท เด็กไม่เกิน 15 ปีและผู้สูงอายุเข้าฟรี แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน" },
-  { id: "kkzoo", day: 3, nw: 1, m: [16.4, 102.17], at: [16.8395, 102.901], name: "สวนสัตว์", full: "สวนสัตว์ขอนแก่น เขาสวนกวาง", tag: "ครอบครัว • ใกล้ไก่ย่างวรรณา", q: "สวนสัตว์ขอนแก่น", desc: "สวนสัตว์ใหญ่ในอำเภอเขาสวนกวาง มีสกายวอล์กชมสัตว์จากมุมสูง ยีราฟ ม้าลาย และฝูงกวางที่ให้อาหารได้", tip: "เปิดทุกวัน 08:00–18:00 น. ตามเว็บสวนสัตว์ (บางแหล่งว่าปิด 16:30) ผู้ใหญ่ 100 เด็ก 20 บาท ควรเช็กก่อนไป" },
-  { id: "phuphrabat", day: 3, nw: 1, m: [15.7, 101.7], at: [17.73, 102.356], name: "ภูพระบาท", full: "อุทยานประวัติศาสตร์ภูพระบาท", tag: "มรดกโลกทางวัฒนธรรม", q: "อุทยานประวัติศาสตร์ภูพระบาท อุดรธานี", desc: "โขดหินทรายรูปทรงแปลกตากลางป่า พร้อมร่องรอยวัฒนธรรมใบเสมา", tip: "เดินกลางแจ้ง ควรไปช่วงเช้าหรือบ่ายแก่" }
+  { id: "phimai", day: 2, nw: 0, at: [15.2200, 102.4942], name: "พิมาย", full: "อุทยานประวัติศาสตร์พิมาย", tag: "ปราสาทหินโคราช", q: "อุทยานประวัติศาสตร์พิมาย", desc: "ปราสาทหินทรายศิลปะเขมรเก่าแก่ บรรยากาศร่มรื่น แยกจาก ทล.2 มิตรภาพราว 10 กม.", tip: "แวะได้ใน Day 2 ระหว่างโคราชไปขอนแก่น" },
+  { id: "banchiang", day: 3, nw: 1, at: [17.407, 103.236], name: "บ้านเชียง", full: "แหล่งโบราณคดีบ้านเชียง", tag: "มรดกโลกทางวัฒนธรรม", q: "พิพิธภัณฑสถานแห่งชาติ บ้านเชียง อุดรธานี", desc: "แหล่งโบราณคดียุคก่อนประวัติศาสตร์ มีชื่อเสียงเรื่องหม้อดินเผาเขียนลายสีแดง", tip: "พิพิธภัณฑ์ปิดวันจันทร์ ส่วนวันอังคารข้อมูลไม่ตรงกัน วันที่ 29 ธ.ค. เป็นวันอังคาร โทรเช็กก่อนไป" },
+  { id: "lalinna", day: 1, nw: 1, at: [14.3203, 101.8364], name: "Lalinna", full: "Lalinna Cafe & Restaurant", tag: "คาเฟ่สวนดอกไม้ • ริม ทล.304", q: "Lalinna cafe & restaurant ทล.304 นาดี ปราจีนบุรี", desc: "คาเฟ่และร้านอาหารในสวนดอกไม้ อยู่ริม ทล.304 แถว กม.80 อ.นาดี ปราจีนบุรี เลยอุโมงค์ทับลานไปแล้ว ก่อนถึงวังน้ำเขียวราว 10 กม.", tip: "เปิดราว 08:00–20:00 น. แวะได้ใน Day 1 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
+  { id: "woodland", day: 2, nw: 1, at: [16.5095, 102.8132], name: "Woodland", full: "Woodland 230 ขอนแก่น", tag: "คาเฟ่เปิดใหม่ • เลี่ยงเมืองขอนแก่น", q: "Woodland230 Restaurant and Cafe ขอนแก่น", desc: "คาเฟ่และร้านอาหารเปิดใหม่ปี 2569 ริมถนนเลี่ยงเมือง อาคารไม้กับกระจกบานใหญ่ รายล้อมด้วยต้นไม้และละอองหมอก มีหมู่บ้านเป็ดคอลดั๊กให้ถ่ายรูป", tip: "เปิดทุกวัน 10:00–22:00 น. อยู่ฝั่งขาไปอุดรฯ แวะได้ใน Day 2 หรือเช้า Day 3 ช่วงใกล้ปีใหม่เช็กเวลากับร้านก่อนไป" },
+  { id: "expo", day: 3, nw: 1, at: [17.4596, 102.7972], name: "พืชสวนโลก", full: "พืชสวนโลก อุดรธานี 2569", tag: "งานใหญ่ • ถึง 14 มี.ค. 2570", q: "งานมหกรรมพืชสวนโลกอุดรธานี ปี 2569", desc: "งานพืชสวนระดับโลกริมหนองแด ต.กุดสระ มีสวนนานาชาติ และเรือนกระจก จัด 1 พ.ย. 2569 ถึง 14 มี.ค. 2570", tip: "เปิดทุกวัน 08:00–20:00 น. ผู้ใหญ่ 199 บาท เด็กไม่เกิน 15 ปีและผู้สูงอายุเข้าฟรี แวะได้ใน Day 3 ควรเผื่ออย่างน้อยครึ่งวัน" },
+  { id: "kkzoo", day: 3, nw: 1, at: [16.8395, 102.901], name: "สวนสัตว์", full: "สวนสัตว์ขอนแก่น เขาสวนกวาง", tag: "ครอบครัว • ใกล้ไก่ย่างวรรณา", q: "สวนสัตว์ขอนแก่น", desc: "สวนสัตว์ใหญ่ในอำเภอเขาสวนกวาง มีสกายวอล์กชมสัตว์จากมุมสูง ยีราฟ ม้าลาย และฝูงกวางที่ให้อาหารได้", tip: "เปิดทุกวัน 08:00–18:00 น. ตามเว็บสวนสัตว์ (บางแหล่งว่าปิด 16:30) ผู้ใหญ่ 100 เด็ก 20 บาท ควรเช็กก่อนไป" },
+  { id: "phuphrabat", day: 3, nw: 1, at: [17.73, 102.356], name: "ภูพระบาท", full: "อุทยานประวัติศาสตร์ภูพระบาท", tag: "มรดกโลกทางวัฒนธรรม", q: "อุทยานประวัติศาสตร์ภูพระบาท อุดรธานี", desc: "โขดหินทรายรูปทรงแปลกตากลางป่า พร้อมร่องรอยวัฒนธรรมใบเสมา", tip: "เดินกลางแจ้ง ควรไปช่วงเช้าหรือบ่ายแก่" }
 ];
 const PLACE = [["ผาเก็บตะวัน", 14.33, 102.0, "#ffe3a6"], ["อ่าวไทย", 13.02, 100.72, "#e7fbff"], ["แม่น้ำบางปะกง", 13.93, 101.30, "#e7fbff"], ["ที่ราบสูงโคราช", 15.55, 102.0, "#fff6cf"], ["แม่น้ำโขง", 18.12, 102.55, "#e7fbff"], ["สปป.ลาว", 18.42, 103.2, "#fff6cf"], ["กัมพูชา", 13.6, 103.1, "#fff6cf"], ["กรุงเทพฯ", 13.75, 100.5, "#fff6cf"]];
 const SHIELD = [["304", 13.72, 101.33], ["304", 14.72, 102.02], ["2", 15.45, 102.52], ["2", 16.06, 102.72], ["2", 17.1, 102.94]];
 const KIND = { required: ["#ffc93c", "ต้องแวะ / จุดหลัก"], choice: ["#ff9838", "ต้องเลือก 1 แห่ง"], route: ["#4db8ee", "จุดผ่าน / จุดเสริม"] };
 const LEVELS = ["มือใหม่หัดขับ", "นักชิมแปดริ้ว", "ผู้พิชิต ทล.304", "ขาซิ่งมิตรภาพ", "เซียนอีสาน", "ตำนาน Road Trip"];
 RAW_STOPS[11].note = "จบทริปส่งท้ายปี 2569";
-RAW_STOPS[7].note = "กด “จุดหลัก” ด้านบนเพื่อซ่อนจุดเสริม";
 RAW_STOPS[4].choices = "เลือกแผนเย็นนี้ 1 ทาง ปุ่มนำทางจะเปลี่ยนตามที่เลือก";
 RAW_STOPS[8].choices = "เลือกตลาดกลางคืน 1 แห่ง ปุ่มนำทางจะเปลี่ยนตามที่เลือก";
 const STOPS = RAW_STOPS.map(s => ({ ...s, ...MAPCFG[s.id] }));
@@ -785,8 +785,8 @@ function measure() { const r = $("#game").getBoundingClientRect(); cw = Math.rou
 const short = () => ch <= 500 && cw >= 560;
 function planFrame() {
   // กรอบโลก = สัดส่วนเดียวกับจอ โดยเส้นทางทั้งหมดอยู่ในพื้นที่ที่ HUD ไม่บัง
-  const top = short() ? 95 : $("#hud").getBoundingClientRect().bottom + (ch < 700 ? 46 : 66), bot = short() ? 24 : ch - $("#bar").getBoundingClientRect().top + 26;
-  const B = { x0: geoX(100.80), x1: geoX(103.2), n: 17.56, s: 13.2 };
+  const top = short() ? 95 : $("#hud").getBoundingClientRect().bottom + (ch < 700 ? 62 : 66), bot = short() ? 24 : ch - $("#bar").getBoundingClientRect().top + 26;
+  const B = { x0: geoX(100.80), x1: geoX(103.3), n: 17.56, s: 13.2 };
   let s = Math.min((cw - 70) / (B.x1 - B.x0), (ch - top - bot) / (B.n - B.s));
   s = Math.max(s, ch / (short() ? 6.9 : LIM.n - LIM.s), cw / (LIM.x1 - LIM.x0));
   const w = cw / s, h = ch / s;
@@ -835,8 +835,8 @@ async function build() {
   let k = dpr >= 2.6 ? dpr / 2 : dpr >= 1.7 ? dpr : Math.max(1.5, dpr); const px = cw * ch * k * k; if (px > 4.2e6) k *= Math.sqrt(4.2e6 / px);
   T = await buildTerrain(G, F, minS * k, tick);
   buildRoad();
-  STOPS.forEach(s => { s.p = T.at(s.m[1], s.m[0]); s.d = nearD(T.at(s.r[1], s.r[0])); s.rp = posAt(s.d); });
-  BONUS.forEach(b => { b.p0 = b.p = T.at(b.m[1], b.m[0]); b.p1 = b.at ? T.at(b.at[1], b.at[0]) : b.p; }); PLACE.forEach(p => { p.p = T.at(p[2], p[1]); }); SHIELD.forEach(p => { p.p = posAt(nearD(T.at(p[2], p[1]))); });
+  STOPS.forEach(s => { s.p = T.at(s.m[1], s.m[0]); s.d = nearD(T.at(s.r[1], s.r[0])); s.rp = s.c ? posAt(nearD(T.at(s.c[1], s.c[0]))) : posAt(s.d); });
+  BONUS.forEach(b => { b.p = b.p1 = T.at(b.at[1], b.at[0]); b.o = b.d = null; }); PLACE.forEach(p => { p.p = T.at(p[2], p[1]); }); SHIELD.forEach(p => { p.p = posAt(nearD(T.at(p[2], p[1]))); });
   car.d = car.t = byId(st.active).d; building = false; if (gps.on && gps.pos) gpsPlace(true);
 }
 let tickT = 0;
@@ -911,14 +911,38 @@ function draw(now) {
   const items = nodes.map(n => ({ n, x: SX(n.p[0]), y: SY(n.p[1]), w: mw * (n.city ? 1.16 : isSel({ n }) ? 1.12 : 1), art: n.city ? CITY[n.city][1] : n.s.art }));
   items.forEach(i => { const s = SPR[i.art].day, k = i.w / s.w; i.box = [i.x - i.w / 2, i.y - (s.ay - s.t0) * k, i.x + i.w / 2, i.y + (s.h - s.ay) * k]; solid.push(i.box); });
   const carW = Math.min(92, 40 * Math.pow(z, .5)) * fitK(), cq = drive.on || gps.on ? cp : posAt(car.t), carB = [SX(cq[0]) - carW / 2, SY(cq[1]) - carW * .45, SX(cq[0]) + carW / 2, SY(cq[1]) + carW * .3];   // ใช้จุดหมายของรถ ป้ายจะได้ไม่ขยับไปมาตอนรถวิ่ง
-  // มุมมองรวม: ขยับหมุดโบนัสหลบจุดหลัก แล้วเลื่อนกลับตำแหน่งจริงเมื่อซูมเข้า
-  const btn = drive.on || dlgOpen ? [] : [...document.querySelectorAll("#tools .btn, #side .btn, #routeBtn")].map(e => { const r = e.getBoundingClientRect(); return [r.left - 10, r.top - 10, r.right + 10, r.bottom + 10]; });
-  BONUS.forEach(b => { if (!st.bonus && b !== selB) return; const q1 = Math.max(0, Math.min(1, (z - 1.3) / 1.7)); b.p = b.p0.map((v, i) => v + (b.p1[i] - v) * q1); const w = mw * .72, s = SPR[b.id].day, k = w / s.w, x0 = SX(b.p[0]), y0 = SY(b.p[1]); if (x0 < -w || x0 > cw + w || y0 < -w || y0 > ch + w) return;
-    // ถ้าโดนจุดหลักหรือขอบจอบัง ให้ขยับไปที่ว่างใกล้ที่สุด (จำที่เดิมไว้กันหมุดกระโดด)
-    const at = o => { const x = x0 + o[0] * w, y = y0 + o[1] * w; return [x, y, [x - w / 2, y - (s.ay - s.t0) * k, x + w / 2, y + (s.h - s.ay) * k]]; }, ok = o => { const [x, , B] = at(o); return x > 14 && x < cw - 14 && B[1] > 4 && !solid.some(q => ov(q, [B[0] - 4, B[1] - 4, B[2] + 4, B[3] + 4])); };
-    const L = [[0, 0], b.o || [0, 0], ...NUDGE].filter(o => !b.skip || !b.skip.has(o + "")), o = L.find(o => ok(o) && !btn.some(q => ov(q, at(o)[2]))) || L.find(ok) || (b === selB ? [0, 0] : null); if (!o) return; b.o = o; const [x, y, box] = at(o); items.push({ bonus: b, x, y, w, art: b.id, box }); solid.push(box); });
+  // ป้ายชื่อ: ขนาดจริงบนจอ ขยายตามซูม + กันซ้อน (จัดป้ายจุดหลักก่อน แล้วค่อยหาที่ให้หมุดโบนัส)
+  const fs = Math.min(17, 12.5 + (z - 1) * 1.25), used = [], ui = [];
+  for (const q of drive.on ? ["#dTop", "#dBot"] : dlgOpen && !side ? ["#hud"] : ["#hud", "#routeBtn", "#tools", "#side", "#bar"]) { const el = $(q).getBoundingClientRect(); ui.push([el.left - 3, el.top - 3, el.right + 3, el.bottom + 3]); }
+  if (dlgOpen) ui.push([r.left, r.top, r.right, r.bottom]);
+  const measureT = i => { const s = i.n && i.n.s, f = i.bonus ? fs - 1.5 : i.n.city ? fs + 1 : fs, txt = i.bonus ? "★ " + i.bonus.name : i.n.city ? CITY[i.n.city][0] : z < 1.3 && s.id === 12 ? "ครอบครัว" : z < 1.3 && s.id === 11 ? "เมืองอุดรฯ" : labelOf(s), done = s ? st.checked[s.id] : i.n && i.n.city && i.n.list.every(q => st.checked[q.id]);
+    cx.font = `800 ${f}px ${FONT}`; const tag = i.bonus ? "" : i.n.city ? "×" + i.n.list.length : done ? "✓" : String(s.id), tw = cx.measureText(txt).width, gw = tag ? Math.max(f * 1.5, cx.measureText(tag).width + 10) : 0, wx = i.bonus ? null : i.n.city ? WX[WXCITY[i.n.city]] : WXBADGE[s.id] && !(cw <= 375 && z < 1.15 && (s.id === 3 || s.id === 2)) ? wxOf(s) : null, wt = wx ? wxShort(wx) : "", ww = wx ? cx.measureText(wt).width + 11 : 0; return { txt, tag, gw, wx, wt, ww, f, done, w: tw + gw + 14 + ww, h: f * 1.75 }; };
+  // ตำแหน่งป้ายที่เป็นไปได้รอบโมเดล
+  const spots = (x, b, w, h, more) => { const my = (b[1] + b[3]) / 2; return [[x - w / 2, b[3] + 2], [x - w / 2, b[1] - h - 3], [b[2] + 2, my - h / 2], [b[0] - w - 2, my - h / 2], [x - w * .2, b[3] + 2], [x - w * .8, b[3] + 2], [x - w * .2, b[1] - h - 3], [x - w * .8, b[1] - h - 3], [x - w * .62, b[1] - h - 3], [x - w * .62, b[3] + 2], ...(more ? [[b[2] + 2, b[1] - 2], [b[2] + 2, b[3] - h + 2], [b[0] - w - 2, b[1] - 2], [b[0] - w - 2, b[3] - h + 2]] : [])].map(([X, y]) => { X = Math.max(6, Math.min(cw - w - 6, X)); return [X - 2, y - 2, X + w + 2, y + h + 2]; }); };
+  if (Math.abs(z / BZ - 1) > .06) { BZ = z; BONUS.forEach(b => { b.o = null; }); }
+  const vis = BONUS.filter(b => st.bonus || b === selB).map(b => { const x = SX(b.p[0]), y = SY(b.p[1]); return { b, x, y }; });
+  const putBonus = ({ b, x: x0, y: y0 }) => { const w = mw * (z < 1.3 ? .66 : .72), s = SPR[b.id].day, k = w / s.w, sel = b === selB; if (x0 < -w || x0 > cw + w || y0 < -w || y0 > ch + w) return;
+    const I = { bonus: b, w, art: b.id, tx: x0, ty: y0 }; I.t = measureT(I);
+    const at = o => { const x = x0 + o[0] * w, y = y0 + o[1] * w; return [x, y, [x - w / 2, y - (s.ay - s.t0) * k, x + w / 2, y + (s.h - s.ay) * k]]; }, hit = (L, q) => L.some(o => ov(o, q));
+    const pin = o => { const [x, , B] = at(o), q = [B[0] - 4, B[1] - 4, B[2] + 4, B[3] + 4]; return x > w * .5 && x < cw - w * .5 && B[1] > 4 && !hit(solid, q) && !hit(used, q) && !hit(ui, q) && !(z < 1.3 && ov(carB, q)); };
+    const lab = (o, any) => { const [x, , B] = at(o); return spots(x, B, I.t.w, I.t.h, 1).find(q => q[1] > 3 && q[3] < ch - 3 && !o0(q, B) && (any || !hit(solid, q)) && !hit(used, q) && !hit(ui, q) && !(z < 1.3 && ov(carB, q))); };
+    const off = z >= 1.3 && !sel && (x0 < 0 || x0 > cw || y0 < ui[0][3] || y0 > ch); let o = off ? [0, 0] : b.o && pin(b.o) ? b.o : null, q = !off && o && lab(o); if (off && hit(solid, at(o)[2])) return; if (!q && !off) { let bc = 1e9; o = null; q = null; const inB = (B, x, y) => x > B[0] && x < B[2] && y > B[1] && y < B[3];
+      for (const v of NUDGE) { const d = Math.hypot(v[0], v[1]); if (d >= bc || z >= 1.3 && d > 1.7) break; if (!pin(v)) continue; const [X, Y] = at(v); let c = d; for (const B of solid) if (!inB(B, x0, y0)) for (let t = 1; t < 8; t++) if (inB(B, x0 + (X - x0) * t / 8, y0 + (Y - y0) * t / 8)) { c += 1.4; break; } for (const B of used) for (let t = 1; t < 8; t++) if (inB(B, x0 + (X - x0) * t / 8, y0 + (Y - y0) * t / 8)) { c += .5; break; } if (c >= bc) continue; const l = lab(v); if (!l) c += sel && z < 1.3 ? 4 : 1.1; if (c < bc) { bc = c; o = v; q = l; } }
+      if (!o && sel) o = [0, 0]; if (o && !q && sel && z > 1.25) q = lab(o, 1); } if (!o) return; b.o = o;
+    const [X, Y, box] = at(o); solid.push(box); if (q) used.push(q); b.d = b.d && !calm ? b.d.map((v, i) => Math.abs(o[i] - v) < .01 ? o[i] : v + (o[i] - v) * Math.min(1, dt * 22)) : o;
+    const [x, y, B] = at(b.d); Object.assign(I, { x, y, box: B, q: q && [q[0] + x - X, q[1] + y - Y, q[2] + x - X, q[3] + y - Y] }); items.push(I); };
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); const zs = z > 1.25 && selB && vis.find(v => v.b === selB); if (zs) putBonus(zs);   // ซูมเข้า: จุดที่เลือกมาก่อน ห้ามป้ายอื่นทับ
+  const actI = z > 1.25 && items.find(i => isSel(i)), actB = actI && actI.box, pr = i => isSel(i) ? 0 : i.n.city ? 1 : i.n.s.id === 11 ? 1.3 : i.n.s.id === 12 ? 1.4 : i.n.s.core ? 1.5 : 2;
+  items.filter(i => i.n && (isSel(i) || i.x > 16 && i.x < cw - 16 && i.y > 0 && i.y < ch)).sort((a, b) => pr(a) - pr(b)).forEach(i => { const t = i.t = measureT(i), act = isSel(i), b = i.box; let best = null, bs = 1e9;
+    spots(i.x, b, t.w, t.h).forEach((q, k) => { if (used.some(o => ov(o, q)) || !act && actB && ov(actB, q)) return; let c = k * .4; if (ui.some(o => ov(o, q)) || q[1] < 1 || q[3] > ch - 1) c += 30; if (ov(q, carB)) c += 4; if (z < 1.3) for (const v of vis) if (v.x > q[0] - 8 && v.x < q[2] + 8 && v.y > q[1] - 12 && v.y < q[3] + 8) c += 1.2; for (const o of solid) if (o !== b && ov(o, q)) { const mx = (o[0] + o[2]) / 2, my = (o[1] + o[3]) / 2; c += mx > q[0] && mx < q[2] && my > q[1] && my < q[3] ? 14 : 9; } if (o0(q, b)) c += 11; if (c < bs) { bs = c; best = q; } });
+    if (!best || act && z < 1.25 && bs >= 12 && bs < 30 || (bs >= 30 && !act) || (!act && bs >= 14)) return; i.q = best; used.push(best); });
+  vis.filter(v => v !== zs).sort((a, b) => (b.b === selB) - (a.b === selB) || PUT.indexOf(b.b.id) - PUT.indexOf(a.b.id)).forEach(putBonus); cx.setTransform(1, 0, 0, 1, 0, 0);
   // ทางแยกเข้าจุดแวะ
   nodes.forEach(n => { if (!n.s) return; const a = [SX(n.s.rp[0]), SY(n.s.rp[1])], x = SX(n.p[0]), y = SY(n.p[1]), l = Math.hypot(x - a[0], y - a[1]), c = Math.max(2, Math.round(l / 8)); for (let i = 1; i < c; i++) { const X = a[0] + (x - a[0]) * i / c, Y = a[1] + (y - a[1]) * i / c, q = 1.6 + Math.sqrt(z) * .7; cx.fillStyle = "#1c1b2b"; cx.fillRect((X - q - 1) * dpr | 0, (Y - q - 1) * dpr | 0, (2 * q + 2) * dpr | 0, (2 * q + 2) * dpr | 0); cx.fillStyle = n.s.id === st.active ? "#fff" : "#ffe9a8"; cx.fillRect((X - q) * dpr | 0, (Y - q) * dpr | 0, 2 * q * dpr | 0, 2 * q * dpr | 0); } });
+  // เส้นโยงหมุดโบนัสกลับไปพิกัดจริง
+  items.forEach(i => { if (!i.bonus) return; const dx = i.x - i.tx, dy = i.y - i.ty, l = Math.hypot(dx, dy); if (l < i.w * .3) return; const sq = (X, Y, q, c) => { cx.fillStyle = "#1c1430"; cx.fillRect((X - q - 1) * dpr | 0, (Y - q - 1) * dpr | 0, (2 * q + 2) * dpr | 0, (2 * q + 2) * dpr | 0); cx.fillStyle = c; cx.fillRect((X - q) * dpr | 0, (Y - q) * dpr | 0, 2 * q * dpr | 0, 2 * q * dpr | 0); }, n = Math.max(2, Math.round(l / 8)), q = 1.6 + Math.sqrt(z) * .7;
+    for (let k = 1; k < n; k++) sq(i.tx + dx * k / n, i.ty + dy * k / n, q, "#d9bcff");
+    cx.fillStyle = "#1c1430"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 6.5 * dpr, 0, 7); cx.fill(); cx.fillStyle = "#c9a5ff"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 4.8 * dpr, 0, 7); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 1.9 * dpr, 0, 7); cx.fill(); });
   items.sort((a, b) => a.y - b.y).forEach(i => {
     const act = isSel(i), sp = SPR[i.art];
     cx.fillStyle = "rgba(8,16,34,.34)"; cx.beginPath(); cx.ellipse((i.x + i.w * .11) * dpr, (i.y + i.w * .07) * dpr, i.w * .53 * dpr, i.w * .29 * dpr, 0, 0, 7); cx.fill();
@@ -937,27 +961,14 @@ function draw(now) {
 
   if (gps.on && gps.pos && !drive.on && gps.off > 1) { const q = T.at(gps.pos[1], gps.pos[0]), X = SX(q[0]), Y = SY(q[1]); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.beginPath(); cx.arc(X, Y, 8, 0, 7); cx.fillStyle = "#2f8bff"; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = "#fff"; cx.stroke(); cx.setTransform(1, 0, 0, 1, 0, 0); }
 
-  // ป้ายชื่อ: ขนาดจริงบนจอ ขยายตามซูม + กันซ้อน
-  const fs = Math.min(17, 12.5 + (z - 1) * 1.25), used = [], ui = [];
-  for (const q of drive.on ? ["#dTop", "#dBot"] : dlgOpen && !side ? ["#hud"] : ["#hud", "#routeBtn", "#tools", "#side", "#bar"]) { const el = $(q).getBoundingClientRect(); ui.push([el.left - 3, el.top - 3, el.right + 3, el.bottom + 3]); }
-  if (dlgOpen) ui.push([r.left, r.top, r.right, r.bottom]);
+  // วาดป้ายชื่อ
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textBaseline = "middle"; cx.textAlign = "left";
-  const actI = z > 1.25 && items.find(i => isSel(i)), actB = actI && actI.box;   // ซูมเข้า: ห้ามป้ายอื่นทับจุดที่เลือก
-  const pr = i => isSel(i) ? 0 : i.bonus ? (i.bonus.id === "expo" ? 2.5 : 3) : i.n.city ? 1 : i.n.s.core ? 1.5 : 2;
-  items.slice().sort((a, b) => pr(a) - pr(b)).forEach(i => {
-    const s = i.n && i.n.s, act = isSel(i), f = i.bonus ? fs - 1 : i.n.city ? fs + 1 : fs, txt = i.bonus ? "★ " + i.bonus.name : i.n.city ? CITY[i.n.city][0] : labelOf(s), done = s ? st.checked[s.id] : i.n && i.n.city && i.n.list.every(q => st.checked[q.id]);
-    cx.font = `800 ${f}px ${FONT}`; const tag = i.bonus ? "" : i.n.city ? "×" + i.n.list.length : done ? "✓" : String(s.id), tw = cx.measureText(txt).width, gw = tag ? Math.max(f * 1.5, cx.measureText(tag).width + 10) : 0, wx = i.bonus ? null : i.n.city ? WX[WXCITY[i.n.city]] : WXBADGE[s.id] && !(cw <= 375 && z < 1.15 && (s.id === 3 || s.id === 2)) ? wxOf(s) : null, wt = wx ? wxShort(wx) : "", ww = wx ? cx.measureText(wt).width + 11 : 0, w = tw + gw + 14 + ww, h = f * 1.75, b = i.box, my = (b[1] + b[3]) / 2;
-    const cand = [[i.x - w / 2, b[3] + 2], [i.x - w / 2, b[1] - h - 3], [b[2] + 2, my - h / 2], [b[0] - w - 2, my - h / 2], [i.x - w * .2, b[3] + 2], [i.x - w * .8, b[3] + 2], [i.x - w * .2, b[1] - h - 3], [i.x - w * .8, b[1] - h - 3]];
-    let best = null, bs = 1e9; cand.forEach(([x, y], k) => { x = Math.max(6, Math.min(cw - w - 6, x)); const q = [x - 2, y - 2, x + w + 2, y + h + 2]; if (used.some(o => ov(o, q)) || !act && actB && ov(actB, q)) return; let c = k * .4; if (ui.some(o => ov(o, q)) || y < 3 || y + h > ch - 3) c += 30; if (ov(q, carB)) c += 4; for (const o of solid) if (o !== b && ov(o, q)) { const mx = (o[0] + o[2]) / 2, my = (o[1] + o[3]) / 2; c += mx > q[0] && mx < q[2] && my > q[1] && my < q[3] ? 12 : 7; } if (o0(q, b)) c += 8; if (c < bs) { bs = c; best = [x, y, q]; } });
-    hits.push({ i, box: b }); if (!best || act && z < 1.25 && bs >= 12 && bs < 30 || (bs >= 30 && !act) || (!act && bs >= (i.bonus ? 7 : 14))) return;
-    const [x, y, q] = best; used.push(q); hits.push({ i, box: q, lab: 1 });
-    const col = done ? "#58c04d" : i.bonus ? "#c9a5ff" : i.n.city ? "#fff4d6" : KIND[s.kind][0];
+  items.forEach(i => { hits.push({ i, box: i.box }); }); items.forEach(i => { if (!i.q) return; const { txt, tag, gw, w, h, f, wx, wt, ww, done } = i.t, s = i.n && i.n.s, act = isSel(i), q = i.q, x = q[0] + 2, y = q[1] + 2; hits.push({ i, box: q, lab: 1 });
+    cx.font = `800 ${f}px ${FONT}`; const col = done ? "#58c04d" : i.bonus ? "#c9a5ff" : i.n.city ? "#fff4d6" : KIND[s.kind][0];
     pixPanel(x, y, w, h, act ? "#fff4d6" : "#1b2647", col); if (gw) { cx.fillStyle = col; cx.fillRect(x + 2, y + 2, gw, h - 4); cx.fillStyle = "#1c1430"; cx.textAlign = "center"; cx.fillText(tag, x + 2 + gw / 2, y + h / 2 + 1); cx.textAlign = "left"; }
     cx.fillStyle = act ? "#1c1430" : i.bonus ? "#eadcff" : "#fff8e6"; cx.fillText(txt, x + gw + 8, y + h / 2 + 1);
     if (wx) { cx.fillStyle = "#0b1229"; cx.fillRect(x + w - ww - 1, y + 2, ww - 1, h - 4); cx.fillStyle = wxCol(wx); cx.fillText(wt, x + w - ww + 4, y + h / 2 + 1); }
   });
-  // หมุดโบนัสที่ถูกป้ายอื่นทับในมุมมองรวม: ครั้งต่อไปให้เลือกที่ว่างอื่น
-  if (z < 1.05 && !dlgOpen) items.forEach(i => { const b = i.bonus, c = b && [(i.box[0] + i.box[2]) / 2, (i.box[1] + i.box[3]) / 2]; if (!b || !b.o || !hits.some(h => h.lab && h.i !== i && c[0] > h.box[0] && c[0] < h.box[2] && c[1] > h.box[1] && c[1] < h.box[3])) return; b.skip = b.skip || new Set(); if (b.skip.size < 14) { b.skip.add(b.o + ""); b.o = null; } });
   // ป้ายทางหลวง
   SHIELD.forEach(q => { const x = SX(q.p[0]), y = SY(q.p[1]), f = fs - .5; cx.font = `900 ${f}px ${FONT}`; const w = cx.measureText(q[0]).width + 12, h = f * 1.6, b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (used.concat(solid, ui, [carB]).some(o => ov(o, b))) return; used.push(b); pixPanel(b[0], b[1], w, h, "#fffdf2", "#1c1b2b"); cx.fillStyle = "#1c1b2b"; cx.textAlign = "center"; cx.fillText(q[0], x, y + 1); cx.textAlign = "left"; });
   // ชื่อภูมิประเทศ
@@ -1006,7 +1017,8 @@ function tap(x, y, hs = hits) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function putArt(el, art, night) { const s = SPR[art][night ? "night" : "day"], c = mkCanvas(s.w, s.h); c.getContext("2d").drawImage(s.c, 0, 0); el.replaceChildren(c); }
 // จุดที่กำลังดูอยู่: โบนัสหรือจุดแวะหลัก ใช้หน้าต่างและการซูมแบบเดียวกัน
-let selB = null; const curS = () => selB || byId(st.active), atP = s => s.bonus ? s.p1 : s.p;
+const PUT = ["expo", "woodland", "kkzoo", "banchiang", "phuphrabat"];   // วางจุดรอบนอกก่อน (ท้ายรายการ = วางก่อน)
+let selB = null, BZ = 0; const curS = () => selB || byId(st.active), atP = s => s.bonus ? s.p1 : s.p;
 function focusStop(s, open = true, quiet) { if (!quiet) sfx("open");
   if (!ready && !$("#load").hidden && !s.p) return;
   selB = s.bonus ? s : null; if (st.day !== "all" && st.day != s.day) { st.day = String(s.day); syncTabs(); } if (!s.bonus) { st.active = s.id; save(); if (!(gps.on && gps.pos)) car.t = s.d; } syncBar();
@@ -1097,14 +1109,11 @@ $("#bHelp").onclick = openHelp; $("#bBonus").onclick = openBonus; $("#bMenu").on
 // SOUND: ชิปทูน 8-bit สังเคราะห์สดด้วย WebAudio (ไม่มีไฟล์เสียง)
 // ================================================================
 const snd = { on: st.sound, ac: null, out: null, noise: null, step: 0, next: 0, timer: 0 };
-// เพลงแต่งใหม่ แนวหมอลำซิ่ง 8-bit: 4 ท่อน ท่อนละ 4 ห้อง (16 ช่องต่อห้อง) "-" = ลากเสียง "." = เงียบ
-const NOTE = { w: 64, q: 67, a: 69, c: 72, d: 74, e: 76, g: 79, A: 81, C: 84, D: 86, E: 88 }, PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88];
-const SONG = [
-  { r: [45, 45, 43, 45], m: ["a.c.d.e.g.e.dcd.", "e--.g.e.d.c.a.q.", "q.a.c.d.e.d.cac.", "a--.q.a.a-..e.g."] },                    // เปิด
-  { r: [48, 43, 45, 40], m: ["A..g.e.gA..C.A.g", "g..e.d.eg--.d.e.", "A..g.e.dc.d.e.g.", "e--.d.c.d.e.g.A."], h: 1 },               // ฮุก
-  { r: [45, 45, 43, 45], m: ["a.a.c.a.d.a.e.a.", "g.g.e.g.d.e.c.d.", "A.A.g.A.e.g.d.e.", "cdcaqaceg.A.C.A."], b: 1 },               // โซโลเบส
-  { r: [48, 43, 45, 45], m: ["C..A.g.AC..D.C.A", "g..A.g.eg--.e.g.", "A.g.e.d.e.d.c.a.", "a-c-d-e-A--.A.A."], h: 1 }                // ฮุกส่งท้าย
-];
+// เพลงแต่งใหม่: วอลทซ์ 3/4 กล่องดนตรี 8-bit อารมณ์นิทานในป่า 32 ห้อง (6 ช่องต่อห้อง) "-" = ลากเสียง
+const NOTE = { A: 69, B: 70, c: 72, d: 74, e: 76, f: 77, g: 79, a: 81, b: 82, C: 84, D: 86, E: 88, F: 89 }, SCALE = [65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84, 86, 88, 89];
+const CH = { F: [41, 57, 60, 65], Ce: [40, 55, 60, 64], Dm: [38, 57, 62, 65], Am: [45, 57, 60, 64], Bb: [46, 58, 62, 65], Fa: [45, 57, 60, 65], Gm: [43, 58, 62, 67], C7: [48, 58, 60, 64] };
+const T1 = ["F a--gf-", "Ce g-c---", "Dm f--ef-", "Am e-A-c-", "Bb d-f-b-", "Fa a--gf-", "Gm g-b-a-", "C7 g---c-"], T2 = ["F a--gf-", "Ce g-c-e-", "Dm f-a-D-", "Am C---a-", "Bb b--ag-", "Dm a-f-d-", "C7 e-f-g-", "F f-----"];
+const SONG = [...T1, ...T2, "Bb D--Cb-", "C7 C-g---", "Am C--ba-", "Dm a-f---", "Gm b--ag-", "C7 g-a-b-", "F a-C-F-", "C7 E---C-", ...T2].map(s => s.split(" "));
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 function audioInit() {
   if (snd.ac) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
@@ -1113,23 +1122,24 @@ function audioInit() {
 function beep(f, t, len, vol, type = "square", slide = 0) { const a = snd.ac, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + len); g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * .6); g.gain.linearRampToValueAtTime(0.0001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len + .02); }
 function hiss(t, len, vol) { const a = snd.ac, s = a.createBufferSource(), g = a.createGain(); s.buffer = snd.noise; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0.0001, t + len); s.connect(g).connect(snd.out); s.start(t); s.stop(t + len); }
 function hit(f, t, len, vol) { const a = snd.ac, o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(45, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len); }
+// เสียงดีดแบบกล่องดนตรี: ดังแล้วค่อยๆ จาง
+function pluck(f, t, len, v, type = "square") { const a = snd.ac, vol = v * 1.5, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(vol * .35, t + len * .55); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len + .02); }
 function playStep(step, t, d) {
-  const p = SONG[(step >> 6) % 4], bar = (step >> 4) & 3, i = step & 15, line = p.m[bar], root = p.r[bar], n = NOTE[line[i]], fill = bar === 3 && i >= 12, pass = (step >> 8) & 1;
-  if (n) {   // ทำนอง + เสียงสะท้อน + เสียงประสาน
-    let k = 1; while (line[i + k] === "-") k++; const len = d * (k > 1 ? k + .6 : line[i + 1] === "." ? 1.5 : .9), f = hz(n);
-    beep(f, t, len, .075); beep(f * 1.004, t + d * 3, len * .7, .016);
-    if (p.h || pass) beep(hz(PENTA[PENTA.indexOf(n) - 2]), t, len * .9, .026);
+  const bar = Math.floor(step / 6) % SONG.length, i = step % 6, [ch, line] = SONG[bar], c = CH[ch], n = NOTE[line[i]], part = bar >> 3, end = bar === SONG.length - 1;
+  if (n) {   // ทำนอง + เสียงสะท้อน + เสียงประสานคู่สามท่อนท้าย
+    let k = 1; while (line[i + k] === "-") k++; const len = d * k + .28, f = hz(n);
+    pluck(f, t, len, .07); pluck(f * 2, t, len * .5, .035, "triangle"); pluck(f * 1.003, t + d * 1.5, len * .8, .014);
+    if (part === 3) pluck(hz(SCALE[SCALE.indexOf(n) - 2]), t, len * .9, .024);
   }
-  if (!p.b) beep(hz(root + 24 + [0, 7, 12, 7][i & 3]), t, d * .5, .013);                                                              // อาร์เพจจิโอ
-  const w = [0, , , 0, , , 12, , 0, , 12, , 7, , 12, ,][i]; if (w !== undefined) { beep(hz(root + w), t, d * 1.6, .15, "triangle"); beep(hz(root + w), t, d * .8, .022); }   // เบสเด้ง
-  if (i % 8 === 0 || i === 6 || i === 11) hit(170, t, .13, i % 8 ? .16 : .26);                                                        // กลองใหญ่
-  if (i === 4 || i === 12 || fill) { hiss(t, .1, fill ? .05 + (i - 12) * .02 : .1); hit(fill ? 330 - (i - 12) * 50 : 260, t, .06, .08); }   // สแนร์ + ส่งกลอง
-  hiss(t, i % 4 === 2 ? .055 : .02, i % 4 === 2 ? .045 : .02);                                                                         // ไฮแฮต
-  if (i % 8 === 4) beep(3136, t, .05, .018, "triangle");                                                                               // ฉิ่ง
+  if (i === 0) { pluck(hz(c[0]), t, d * (end ? 5 : 3.4), .2, "triangle"); pluck(hz(c[0] + 12), t, d * 2, .03, "triangle"); }   // เบสจังหวะหนึ่ง
+  if (part === 2) pluck(hz(c[1 + [0, 1, 2, 1, 2, 1][i]] + 12), t, d * 1.5, .02);                                                 // ท่อนกลาง: อาร์เพจจิโอไหล
+  else if ((i === 2 || i === 4) && !end) for (const k of [1, 2, 3]) pluck(hz(c[k]), t, d * 1.5, .017);                             // คอร์ดจังหวะสอง-สาม
+  if ((i === 2 || i === 4) && part) hiss(t, .03, .014);                                                                            // เชกเกอร์เบาๆ
+  if (end && i > 1) pluck(hz([0, 0, 77, 81, 84, 89][i]), t, .7, .03, "triangle");                                                  // ปิดท่อนด้วยกระดิ่ง
 }
 function music() {
   const a = snd.ac; if (!snd.on || mg.quiet || !a || a.state !== "running") return; if (snd.next < a.currentTime) snd.next = a.currentTime + .05;
-  while (snd.next < a.currentTime + .3) { const d = drive.on ? .1 : .115, odd = snd.step & 1; playStep(snd.step, snd.next + (odd ? d * .12 : 0), d); snd.step++; snd.next += d; }
+  while (snd.next < a.currentTime + .4) { const d = drive.on ? .23 : .255; playStep(snd.step, snd.next, d); snd.step++; snd.next += d; }
 }
 const SFX = {
   tap: t => { beep(740, t, .035, .17); beep(1109, t + .035, .05, .15); },                              // ปุ่ม
@@ -1147,7 +1157,13 @@ function setSound(on, quiet) {
   save(); syncSound();
 }
 function syncSound() { const b = $("#bSound"), d = $("#dSound"); for (const x of [b, d]) { x.setAttribute("aria-pressed", snd.on); x.classList.toggle("on", snd.on); } b.setAttribute("aria-label", snd.on ? "ปิดเสียง" : "เปิดเสียง"); d.textContent = snd.on ? "เสียง ✓" : "เสียง ✕"; }
-$("#bSound").onclick = $("#dSound").onclick = () => setSound(!snd.on);
+$("#bSound").onclick = $("#dSound").onclick = () => setSound(!snd.on || !snd.ac || snd.ac.state !== "running");   // ปุ่มบอกว่าเปิดแต่ยังไม่ดัง = แตะแล้วให้ดัง
+// หน้าเริ่ม: เบราว์เซอร์ห้ามเล่นเสียงก่อนแตะ จึงให้แตะเริ่มหนึ่งครั้งแล้วเพลงมาพร้อมแผนที่
+async function showStart() { const l = $("#load"), b = $("#start"); if (!snd.on) { l.hidden = true; return; }
+  setSound(true, true); for (let i = 0; i < 6 && snd.ac && snd.ac.state !== "running"; i++) await new Promise(r => setTimeout(r, 50));   // ลองเล่นเองทันทีก่อน
+  if (!snd.on || !snd.ac || snd.ac.state === "running") { l.hidden = true; return; }
+  l.classList.add("go"); b.hidden = false; b.focus({ preventScroll: true }); l.onclick = () => { l.onclick = null; l.hidden = true; l.classList.remove("go"); b.hidden = true; if (snd.on && (!snd.ac || snd.ac.state !== "running")) setSound(true, true); wake(); };
+  snd.ac.onstatechange = () => { if (snd.ac.state === "running") setTimeout(() => l.onclick && l.onclick(), 450); }; }   // ปัดนิ้วแทนการแตะก็เริ่มได้
 // เบราว์เซอร์ยอมให้เล่นเสียงหลังแตะครั้งแรกเท่านั้น
 const unlock = e => { if (snd.on && (!snd.ac || snd.ac.state !== "running") && !document.hidden && !(e.target.closest && e.target.closest("#bSound,#dSound"))) setSound(true, true); };
 for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, unlock, true);
@@ -1589,14 +1605,14 @@ function clock() { const d = new Date(); $("#clk").textContent = String(d.getHou
 // BOOT
 // ================================================================
 let rz = 0;
-addEventListener("resize", () => { BONUS.forEach(b => { b.skip = b.o = null; }); if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
+addEventListener("resize", () => { BONUS.forEach(b => { b.o = null; }); if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
 const t00 = performance.now();
 (async () => {
   try {
     measure(); syncTabs(); syncBar(); syncXP(); await tick(.03, "กำลังโหลดแผนที่"); measure();
     G = { c: await loadGrid(GEO.c), o: await loadGrid(GEO.o), riv: GEO.riv, route: GEO.route };
     await build(); await buildSprites(); if (document.fonts) await Promise.race([document.fonts.load("800 14px NST", "กA"), new Promise(r => setTimeout(r, 1500))]);
-    fitDay(); Object.assign(cam, tgt); ready = true; window.__boot = Math.round(performance.now() - t00); loadWx(); setInterval(() => { if (!document.hidden && Date.now() - wxAt > 18e5) loadWx(); }, 60000); $("#load").hidden = true; wake(); requestAnimationFrame(loop);
+    fitDay(); Object.assign(cam, tgt); ready = true; window.__boot = Math.round(performance.now() - t00); loadWx(); setInterval(() => { if (!document.hidden && Date.now() - wxAt > 18e5) loadWx(); }, 60000); showStart(); wake(); requestAnimationFrame(loop);
   } catch (e) { console.error(e); $("#loadT").textContent = "โหลดแผนที่ไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง"; }
 })();
 
