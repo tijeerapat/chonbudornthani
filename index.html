@@ -836,7 +836,7 @@ async function build() {
   T = await buildTerrain(G, F, minS * k, tick);
   buildRoad();
   STOPS.forEach(s => { s.p = T.at(s.m[1], s.m[0]); s.d = nearD(T.at(s.r[1], s.r[0])); s.rp = s.c ? posAt(nearD(T.at(s.c[1], s.c[0]))) : posAt(s.d); });
-  BONUS.forEach(b => { b.p = b.p1 = T.at(b.at[1], b.at[0]); b.o = b.d = null; }); PLACE.forEach(p => { p.p = T.at(p[2], p[1]); }); SHIELD.forEach(p => { p.p = posAt(nearD(T.at(p[2], p[1]))); });
+  BONUS.forEach(b => { b.p = b.w = T.at(b.at[1], b.at[0]); }); PLACE.forEach(p => { p.p = T.at(p[2], p[1]); }); SHIELD.forEach(p => { p.p = posAt(nearD(T.at(p[2], p[1]))); });
   car.d = car.t = byId(st.active).d; building = false; if (gps.on && gps.pos) gpsPlace(true);
 }
 let tickT = 0;
@@ -862,11 +862,58 @@ function blit(s, x, y, w, sh = 1) {
 }
 const ov = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 function pixPanel(x, y, w, h, fill, edge) { const p = 2; cx.fillStyle = "#10162b"; cx.fillRect(x - p, y, w + 2 * p, h); cx.fillRect(x, y - p, w, h + 2 * p); cx.fillStyle = edge; cx.fillRect(x, y, w, h); cx.fillStyle = fill; cx.fillRect(x + p, y + p, w - 2 * p, h - 2 * p); }
-function clusters() {
-  const out = [], g = {}; shown().forEach(s => (g[s.cluster] = g[s.cluster] || []).push(s));
-  for (const k in g) { const a = g[k]; let m = 1e9; for (let i = 0; i < a.length; i++) for (let j = 0; j < i; j++) m = Math.min(m, Math.hypot(a[i].p[0] - a[j].p[0], (a[i].p[1] - a[j].p[1]) * 1.1)); if (a.length > 1 && m * cam.s < modelW() * 1.04) { const c = posAt(nearD(T.at(...({ korat: [102.09, 14.98], khonkaen: [102.83, 16.43], udon: [102.79, 17.42] })[k]))); const side = k === "udon" ? -.0 : k === "korat" ? -.27 : -.27; out.push({ city: k, list: a, p: [c[0] + side, c[1] + (k === "udon" ? -.10 : .06)], split: modelW() * 1.04 / m }); } else a.forEach(s => out.push({ s, p: s.p })); }
-  return out;
+// ================================================================
+// LAYOUT: จัดตำแหน่งไอคอน ด้านของป้าย และระดับซูมที่ป้ายโผล่ "ครั้งเดียว" ต่อขนาดจอ
+// ทุกอย่างติดกับแผนที่ ตอนซูม/เลื่อนจึงไม่มีอะไรย้ายที่
+// ================================================================
+const mid = (o, q) => { const x = (o[0] + o[2]) / 2, y = (o[1] + o[3]) / 2; return x > q[0] - 3 && x < q[2] + 3 && y > q[1] - 3 && y < q[3] + 3; };
+const LAY = { geo: "", sig: "", nodes: [], extra: [], day: {} }, PUT = ["expo", "woodland", "kkzoo", "banchiang", "phuphrabat"];   // วางจุดรอบนอกก่อน (ท้ายรายการ = วางก่อน)
+const mwAt = z => modelW(minS * z), fsAt = z => Math.min(17, 12.5 + (z - 1) * 1.25), nameOf = s => s.id === 12 ? "ครอบครัว" : s.id === 11 ? "เมืองอุดรฯ" : labelOf(s);
+const nodeW = (n, z) => mwAt(z) * n.k, nodeBox = (n, z, w = nodeW(n, z)) => { const s = SPR[n.art].day, k = w / s.w, x = n.p[0] * minS * z, y = n.p[1] * minS * z; return [x - w / 2, y - (s.ay - s.t0) * k, x + w / 2, y + (s.h - s.ay) * k]; };
+const SIDES = [(x, b, w, h) => [x - w / 2, b[3] + 2], (x, b, w, h) => [x - w / 2, b[1] - h - 3], (x, b, w, h) => [b[2] + 2, (b[1] + b[3] - h) / 2], (x, b, w, h) => [b[0] - w - 2, (b[1] + b[3] - h) / 2], ...[.2, .8, .35, .65].flatMap(k => [(x, b, w, h) => [x - w * k, b[3] + 2], (x, b, w, h) => [x - w * k, b[1] - h - 3]]), (x, b, w, h) => [b[2] + 2, b[1]], (x, b, w, h) => [b[2] + 2, b[3] - h], (x, b, w, h) => [b[0] - w - 2, b[1]], (x, b, w, h) => [b[0] - w - 2, b[3] - h]];
+const U100 = new Map(); function txtW(t, f, wt = 800) { const k = wt + t; if (!U100.has(k)) { cx.font = `${wt} 100px ${FONT}`; U100.set(k, cx.measureText(t).width / 100); } return U100.get(k) * f; }
+function labelT(n, z) {
+  const f = fsAt(z) + (n.b ? -1.5 : n.city ? 1 : 0), s = n.s, done = s ? st.checked[s.id] : n.city && n.list.every(q => st.checked[q.id]), txt = n.b ? "★ " + n.b.name : n.city ? CITY[n.city][0] : nameOf(s), tag = n.b ? "" : n.city ? "×" + n.list.length : done ? "✓" : String(s.id);
+  const wx = n.b ? null : n.city ? WX[WXCITY[n.city]] : WXBADGE[s.id] && !(cw <= 375 && (s.id === 3 || s.id === 2)) ? wxOf(s) : null, wt = wx ? wxShort(wx) : "", gw = tag ? Math.max(f * 1.5, txtW(tag, f) + 10) : 0, ww = wx ? txtW(wt, f) + 11 : 0;
+  return { txt, tag, gw, wx, wt, ww, f, done, w: txtW(txt, f) + gw + 14 + ww, h: f * 1.75 };
 }
+const labelBox = (n, z, t = labelT(n, z), side = n.side) => { const [x, y] = SIDES[side](n.p[0] * minS * z, nodeBox(n, z), t.w, t.h); return [x - 2, y - 2, x + t.w + 2, y + t.h + 2]; };
+function layGeo() {
+  const N = LAY.nodes = [], g = {}, ox = F.w / 2 * minS - cw / 2, oy = F.h / 2 * minS - ch / 2; STOPS.forEach(s => (g[s.cluster] = g[s.cluster] || []).push(s));
+  for (const k in g) { const L = g[k]; let m = 1e9, zs = 0; for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) m = Math.min(m, Math.hypot(L[i].p[0] - L[j].p[0], (L[i].p[1] - L[j].p[1]) * 1.1));
+    if (L.length > 1) { zs = 1; while (zs < 6 && m * minS * zs < mwAt(zs) * 1.04) zs *= 1.02; if (zs <= 1.02) zs = 0; }
+    if (zs) { const c = posAt(nearD(T.at(...({ korat: [102.09, 14.98], khonkaen: [102.83, 16.43], udon: [102.79, 17.42] })[k]))); N.push({ key: k, city: k, list: L, p: [c[0] + (k === "udon" ? 0 : -.27), c[1] + (k === "udon" ? -.10 : .06)], k: 1.16, art: CITY[k][1], z0: 0, z1: zs, zs }); }
+    L.forEach(s => N.push({ key: "s" + s.id, s, p: s.p, k: 1, art: s.art, z0: zs, z1: 99 })); }
+  // ด้านของป้ายจุดหลัก
+  const ui = ["#hud", "#routeBtn", "#tools", "#side", "#bar"].map(q => { const e = $(q).getBoundingClientRect(); return [e.left - 3 + ox, e.top - 3 + oy, e.right + 3 + ox, e.bottom + 3 + oy]; }), scr = [ox + 4, oy + 3, ox + cw - 4, oy + ch - 3], inside = q => q[0] >= scr[0] && q[2] <= scr[2] && q[1] >= scr[1] && q[3] <= scr[3];
+  const at = z => N.filter(n => z >= n.z0 && z < n.z1), pr = n => n.city ? 1 : n.s.id === 11 ? 1.3 : n.s.id === 12 ? 1.4 : n.s.core ? 1.5 : 2, tru = BONUS.map(b => [b.p[0] * minS, b.p[1] * minS]);
+  const used = [], pick = (n, z, used, solid, lim) => { const t = labelT(n, z), own = nodeBox(n, z); let bs = 1e9; SIDES.forEach((_, i) => { const q = labelBox(n, z, t, i); let c = i * .3; if (lim && (!inside(q) || ui.some(o => ov(o, q)))) c += 30; for (const o of used) if (ov(o, q)) c += 20; for (const o of solid) if (o[0] !== own[0] && ov(o, q)) c += mid(o, q) ? 14 : 8; if (lim) for (const v of tru) if (v[0] > q[0] - 8 && v[0] < q[2] + 8 && v[1] > q[1] - 10 && v[1] < q[3] + 8) c += 1.2; if (c < bs) { bs = c; n.side = i; } }); n.cost = bs; if (bs < 20) used.push(labelBox(n, z, t)); };
+  const over = at(1), solid = over.map(n => nodeBox(n, 1)); over.slice().sort((a, b) => pr(a) - pr(b)).forEach(n => pick(n, 1, used, solid, true));
+  [...new Set(N.filter(n => n.z0).map(n => n.z0))].forEach(z0 => { const z = z0 * 1.25, L = at(z), u = L.filter(n => n.side != null).map(n => labelBox(n, z)), so = L.map(n => nodeBox(n, z)); L.filter(n => n.side == null).forEach(n => pick(n, z, u, so, false)); });
+  // หมุดโบนัส: ที่ว่างใกล้พิกัดจริงที่สุด แล้วโยงเส้นประกลับ
+  const inB = (B, x, y) => x > B[0] && x < B[2] && y > B[1] && y < B[3], later = N.filter(n => n.z0);
+  BONUS.slice().sort((a, b) => PUT.indexOf(b.id) - PUT.indexOf(a.id)).forEach(b => {
+    const n = { key: b.id, b, k: .68, art: b.id, z0: 0, z1: 99, tp: b.p }, w = nodeW(n, 1), x0 = b.p[0] * minS, y0 = b.p[1] * minS; let bc = 1e9, bp = null, bside = 0, bq = null;
+    for (const v of NUDGE) { const e = Math.hypot(v[0], v[1]), d = e * 1.3 + Math.max(0, e - 2.4) * 3; if (d >= bc) break; n.p = [b.p[0] + v[0] * w / minS, b.p[1] + v[1] * w / minS]; const B = nodeBox(n, 1), q = [B[0] - 3, B[1] - 3, B[2] + 3, B[3] + 3]; if (!inside(B) || ui.some(o => ov(o, q))) continue; let c = d;
+      for (const o of solid) { if (ov(o, q)) c += mid(q, o) ? 20 : 7; else if (!inB(o, x0, y0)) for (let t = 1; t < 8; t++) if (inB(o, x0 + v[0] * w * t / 8, y0 + v[1] * w * t / 8)) { c += 1.2; break; } } for (const o of used) if (ov(o, q)) c += mid(q, o) ? 19 : 2.5;
+      for (const z of [2, 3.2]) { const Z = nodeBox(n, z); for (const m of later) if (z >= m.z0 && ov(nodeBox(m, z), Z)) { c += 1.5; break; } } if (c >= bc) continue;
+      const t = labelT(n, 1); let lc = 1.6, ls = 0, lq = null; SIDES.forEach((_, i) => { const l = labelBox(n, 1, t, i); if (!inside(l) || ui.some(o => ov(o, l)) || used.some(o => ov(o, l))) return; const e = i * .02 + solid.reduce((v, o) => v + (mid(o, l) ? 4 : ov(o, l) ? .8 : 0), 0); if (e < lc) { lc = e; ls = i; lq = l; } }); c += lc; if (c < bc) { bc = c; bp = n.p; bside = ls; bq = lq; } }
+    n.p = bp || b.p; n.side = bside; b.w = n.p; solid.push(nodeBox(n, 1)); if (bq) used.push(bq); N.push(n); });
+  // วางหมุดครบแล้วค่อยเลือกด้านของป้ายโบนัสอีกรอบ ไม่ให้ทับหมุดเพื่อนบ้าน (ทั้งภาพรวมและตอนซูม)
+  const bs = N.filter(n => n.b), pins = bs.map(n => nodeBox(n, 1)); over.forEach(n => { if (!pins.some(o => mid(o, labelBox(n, 1)))) return; const u = over.filter(m => m !== n).map(m => labelBox(m, 1)); pick(n, 1, u, solid, true); });
+  const ml = over.map(n => labelBox(n, 1)); bs.forEach(n => { let bc = 1e9, side = n.side; SIDES.forEach((_, i) => { let c = i * .05; for (const z of [1, 1.7, 2.6]) { const l = labelBox(n, z, labelT(n, z), i), k = z === 1 ? 1 : .5; if (z === 1) { if (!inside(l)) c += 8; if (ui.some(o => ov(o, l))) c += 8; for (const o of ml) if (ov(o, l)) c += 3; } for (const m of N) if (m !== n && z >= m.z0 && z < m.z1) { const o = nodeBox(m, z); c += k * (mid(o, l) ? 9 : ov(o, l) ? 1.2 : 0); if (m.b && ov(labelBox(m, z), l)) c += k * 2.5; } } if (c < bc) { bc = c; side = i; } }); n.side = side; });
+  LAY.extra = [...SHIELD.map(q => ({ key: "h" + q[1], p: q.p, txt: q[0], sh: 1 })), ...PLACE.map(q => ({ key: "p" + q[0], p: q.p, txt: q[0], col: q[3] }))];
+}
+const extraBox = (e, z) => { const f = fsAt(z) + (e.sh ? -.5 : .5), w = txtW(e.txt, f, e.sh ? 900 : 700) + (e.sh ? 12 : 0), h = f * 1.6, x = e.p[0] * minS * z, y = e.p[1] * minS * z; return [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; };
+// ป้ายไหนโผล่ที่ซูมเท่าไร (ซูมเข้า = มีแต่โผล่เพิ่ม ไม่หายกลับไปมา)
+function layShow() {
+  const ZG = []; for (let z = 1; z < 7.4; z *= 1.05) ZG.push(z); const on = LAY.nodes.filter(inDay), rank = n => n.city ? 0 : n.b ? 4 : n.s.id === 11 ? 1 : n.s.id === 12 ? 2 : 3, done = [], C = new Map(), box = (n, i) => { const k = n.key + i; if (!C.has(k)) C.set(k, n.txt ? extraBox(n, ZG[i]) : labelBox(n, ZG[i])); return C.get(k); };
+  const icons = ZG.map(z => on.filter(n => z >= n.z0 && z < n.z1).map(n => nodeBox(n, z)));
+  [...on.sort((a, b) => rank(a) - rank(b)), ...LAY.extra].forEach(n => { let k = 0; for (let i = ZG.length - 1; i >= 0; i--) { const z = ZG[i]; if (!n.txt && (z < n.z0 || z >= n.z1)) continue; const q = box(n, i); if (done.some(m => z >= m.zShow && (m.txt || z >= m.z0 && z < m.z1) && ov(box(m, i), q)) || (n.txt ? icons[i].some(o => ov(o, q)) : n.b && icons[i].some(o => mid(o, q)))) { k = i + 1; break; } } n.zShow = k ? ZG[k] || 99 : 0; done.push(n); });
+}
+const inDay = n => n.b ? st.bonus || n.b === selB : n.city ? st.day === "all" || n.list.some(s => s.day == st.day) : st.day === "all" || n.s.day == st.day;
+function relayout() { const g = [cw, ch, F.x0, F.n, F.w, F.h].join(); if (g !== LAY.geo) { LAY.geo = g; LAY.sig = ""; layGeo(); } const s = st.day + st.bonus + (st.bonus ? "" : selB && selB.id) + STOPS.map(s => nameOf(s) + (st.checked[s.id] ? 1 : 0)).join() + Object.values(WX).map(wxShort).join(); if (s !== LAY.sig) { LAY.sig = s; layShow(); } }
+const fade = {}, ease = (k, to, dt) => { const v = fade[k]; return fade[k] = v == null || calm ? to : Math.abs(to - v) < .02 ? to : v + (to - v) * Math.min(1, dt * 11); };
 function draw(now) {
   const dt = Math.min(.05, (now - lastF) / 1000 || .016); lastF = now; if (!calm) tm += dt;
   // ช่องมองจริงเมื่อเปิดกล่องข้อความ
@@ -907,49 +954,22 @@ function draw(now) {
   const bw = 24 * Math.pow(z, .55); [[100.62, 13.18], [100.83, 12.98], [100.40, 12.9], [100.72, 12.72]].forEach(([ln, la], i) => { const x = (geoX(ln) - F.x0 + Math.sin(tm * .05 + i) * .05), y = F.n - la; blit(SPR.boat, SX(x), SY(y) + Math.sin(tm * 1.6 + i) * 1.2, bw); });
 
   // โมเดลสถานที่
-  const mw = modelW(), nodes = clusters(), solid = []; hits = [];
-  const items = nodes.map(n => ({ n, x: SX(n.p[0]), y: SY(n.p[1]), w: mw * (n.city ? 1.16 : isSel({ n }) ? 1.12 : 1), art: n.city ? CITY[n.city][1] : n.s.art }));
-  items.forEach(i => { const s = SPR[i.art].day, k = i.w / s.w; i.box = [i.x - i.w / 2, i.y - (s.ay - s.t0) * k, i.x + i.w / 2, i.y + (s.h - s.ay) * k]; solid.push(i.box); });
-  const carW = Math.min(92, 40 * Math.pow(z, .5)) * fitK(), cq = drive.on || gps.on ? cp : posAt(car.t), carB = [SX(cq[0]) - carW / 2, SY(cq[1]) - carW * .45, SX(cq[0]) + carW / 2, SY(cq[1]) + carW * .3];   // ใช้จุดหมายของรถ ป้ายจะได้ไม่ขยับไปมาตอนรถวิ่ง
-  // ป้ายชื่อ: ขนาดจริงบนจอ ขยายตามซูม + กันซ้อน (จัดป้ายจุดหลักก่อน แล้วค่อยหาที่ให้หมุดโบนัส)
-  const fs = Math.min(17, 12.5 + (z - 1) * 1.25), used = [], ui = [];
-  for (const q of drive.on ? ["#dTop", "#dBot"] : dlgOpen && !side ? ["#hud"] : ["#hud", "#routeBtn", "#tools", "#side", "#bar"]) { const el = $(q).getBoundingClientRect(); ui.push([el.left - 3, el.top - 3, el.right + 3, el.bottom + 3]); }
-  if (dlgOpen) ui.push([r.left, r.top, r.right, r.bottom]);
-  const measureT = i => { const s = i.n && i.n.s, f = i.bonus ? fs - 1.5 : i.n.city ? fs + 1 : fs, txt = i.bonus ? "★ " + i.bonus.name : i.n.city ? CITY[i.n.city][0] : z < 1.3 && s.id === 12 ? "ครอบครัว" : z < 1.3 && s.id === 11 ? "เมืองอุดรฯ" : labelOf(s), done = s ? st.checked[s.id] : i.n && i.n.city && i.n.list.every(q => st.checked[q.id]);
-    cx.font = `800 ${f}px ${FONT}`; const tag = i.bonus ? "" : i.n.city ? "×" + i.n.list.length : done ? "✓" : String(s.id), tw = cx.measureText(txt).width, gw = tag ? Math.max(f * 1.5, cx.measureText(tag).width + 10) : 0, wx = i.bonus ? null : i.n.city ? WX[WXCITY[i.n.city]] : WXBADGE[s.id] && !(cw <= 375 && z < 1.15 && (s.id === 3 || s.id === 2)) ? wxOf(s) : null, wt = wx ? wxShort(wx) : "", ww = wx ? cx.measureText(wt).width + 11 : 0; return { txt, tag, gw, wx, wt, ww, f, done, w: tw + gw + 14 + ww, h: f * 1.75 }; };
-  // ตำแหน่งป้ายที่เป็นไปได้รอบโมเดล
-  const spots = (x, b, w, h, more) => { const my = (b[1] + b[3]) / 2; return [[x - w / 2, b[3] + 2], [x - w / 2, b[1] - h - 3], [b[2] + 2, my - h / 2], [b[0] - w - 2, my - h / 2], [x - w * .2, b[3] + 2], [x - w * .8, b[3] + 2], [x - w * .2, b[1] - h - 3], [x - w * .8, b[1] - h - 3], [x - w * .62, b[1] - h - 3], [x - w * .62, b[3] + 2], ...(more ? [[b[2] + 2, b[1] - 2], [b[2] + 2, b[3] - h + 2], [b[0] - w - 2, b[1] - 2], [b[0] - w - 2, b[3] - h + 2]] : [])].map(([X, y]) => { X = Math.max(6, Math.min(cw - w - 6, X)); return [X - 2, y - 2, X + w + 2, y + h + 2]; }); };
-  if (Math.abs(z / BZ - 1) > .06) { BZ = z; BONUS.forEach(b => { b.o = null; }); }
-  const vis = BONUS.filter(b => st.bonus || b === selB).map(b => { const x = SX(b.p[0]), y = SY(b.p[1]); return { b, x, y }; });
-  const putBonus = ({ b, x: x0, y: y0 }) => { const w = mw * (z < 1.3 ? .66 : .72), s = SPR[b.id].day, k = w / s.w, sel = b === selB; if (x0 < -w || x0 > cw + w || y0 < -w || y0 > ch + w) return;
-    const I = { bonus: b, w, art: b.id, tx: x0, ty: y0 }; I.t = measureT(I);
-    const at = o => { const x = x0 + o[0] * w, y = y0 + o[1] * w; return [x, y, [x - w / 2, y - (s.ay - s.t0) * k, x + w / 2, y + (s.h - s.ay) * k]]; }, hit = (L, q) => L.some(o => ov(o, q));
-    const pin = o => { const [x, , B] = at(o), q = [B[0] - 4, B[1] - 4, B[2] + 4, B[3] + 4]; return x > w * .5 && x < cw - w * .5 && B[1] > 4 && !hit(solid, q) && !hit(used, q) && !hit(ui, q) && !(z < 1.3 && ov(carB, q)); };
-    const lab = (o, any) => { const [x, , B] = at(o); return spots(x, B, I.t.w, I.t.h, 1).find(q => q[1] > 3 && q[3] < ch - 3 && !o0(q, B) && (any || !hit(solid, q)) && !hit(used, q) && !hit(ui, q) && !(z < 1.3 && ov(carB, q))); };
-    const off = z >= 1.3 && !sel && (x0 < 0 || x0 > cw || y0 < ui[0][3] || y0 > ch); let o = off ? [0, 0] : b.o && pin(b.o) ? b.o : null, q = !off && o && lab(o); if (off && hit(solid, at(o)[2])) return; if (!q && !off) { let bc = 1e9; o = null; q = null; const inB = (B, x, y) => x > B[0] && x < B[2] && y > B[1] && y < B[3];
-      for (const v of NUDGE) { const d = Math.hypot(v[0], v[1]); if (d >= bc || z >= 1.3 && d > 1.7) break; if (!pin(v)) continue; const [X, Y] = at(v); let c = d; for (const B of solid) if (!inB(B, x0, y0)) for (let t = 1; t < 8; t++) if (inB(B, x0 + (X - x0) * t / 8, y0 + (Y - y0) * t / 8)) { c += 1.4; break; } for (const B of used) for (let t = 1; t < 8; t++) if (inB(B, x0 + (X - x0) * t / 8, y0 + (Y - y0) * t / 8)) { c += .5; break; } if (c >= bc) continue; const l = lab(v); if (!l) c += sel && z < 1.3 ? 4 : 1.1; if (c < bc) { bc = c; o = v; q = l; } }
-      if (!o && sel) o = [0, 0]; if (o && !q && sel && z > 1.25) q = lab(o, 1); } if (!o) return; b.o = o;
-    const [X, Y, box] = at(o); solid.push(box); if (q) used.push(q); b.d = b.d && !calm ? b.d.map((v, i) => Math.abs(o[i] - v) < .01 ? o[i] : v + (o[i] - v) * Math.min(1, dt * 22)) : o;
-    const [x, y, B] = at(b.d); Object.assign(I, { x, y, box: B, q: q && [q[0] + x - X, q[1] + y - Y, q[2] + x - X, q[3] + y - Y] }); items.push(I); };
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); const zs = z > 1.25 && selB && vis.find(v => v.b === selB); if (zs) putBonus(zs);   // ซูมเข้า: จุดที่เลือกมาก่อน ห้ามป้ายอื่นทับ
-  const actI = z > 1.25 && items.find(i => isSel(i)), actB = actI && actI.box, pr = i => isSel(i) ? 0 : i.n.city ? 1 : i.n.s.id === 11 ? 1.3 : i.n.s.id === 12 ? 1.4 : i.n.s.core ? 1.5 : 2;
-  items.filter(i => i.n && (isSel(i) || i.x > 16 && i.x < cw - 16 && i.y > 0 && i.y < ch)).sort((a, b) => pr(a) - pr(b)).forEach(i => { const t = i.t = measureT(i), act = isSel(i), b = i.box; let best = null, bs = 1e9;
-    spots(i.x, b, t.w, t.h).forEach((q, k) => { if (used.some(o => ov(o, q)) || !act && actB && ov(actB, q)) return; let c = k * .4; if (ui.some(o => ov(o, q)) || q[1] < 1 || q[3] > ch - 1) c += 30; if (ov(q, carB)) c += 4; if (z < 1.3) for (const v of vis) if (v.x > q[0] - 8 && v.x < q[2] + 8 && v.y > q[1] - 12 && v.y < q[3] + 8) c += 1.2; for (const o of solid) if (o !== b && ov(o, q)) { const mx = (o[0] + o[2]) / 2, my = (o[1] + o[3]) / 2; c += mx > q[0] && mx < q[2] && my > q[1] && my < q[3] ? 14 : 9; } if (o0(q, b)) c += 11; if (c < bs) { bs = c; best = q; } });
-    if (!best || act && z < 1.25 && bs >= 12 && bs < 30 || (bs >= 30 && !act) || (!act && bs >= 14)) return; i.q = best; used.push(best); });
-  vis.filter(v => v !== zs).sort((a, b) => (b.b === selB) - (a.b === selB) || PUT.indexOf(b.b.id) - PUT.indexOf(a.b.id)).forEach(putBonus); cx.setTransform(1, 0, 0, 1, 0, 0);
+  relayout(); hits = []; const carW = Math.min(92, 40 * Math.pow(z, .5)) * fitK(), DX = cw / 2 - cam.x * cam.s, DY = ch / 2 - cam.y * cam.s;
+  const items = []; LAY.nodes.forEach(n => { if (!inDay(n)) return; const zs = n.zs || n.z0, t = zs ? Math.max(0, Math.min(1, (z / zs - .94) / .12)) : 1, al = n.city ? 1 - t : t; if (al <= 0) return;   // กลุ่มเมือง: ค่อยๆ จางสลับกับจุดย่อยตามระดับซูม
+    const i = { n: n.b ? null : n, bonus: n.b, node: n, x: SX(n.p[0]), y: SY(n.p[1]), art: n.art, a: al, base: nodeW(n, z) }; i.w = i.base * (isSel(i) ? 1.12 : 1); const m = i.w * 2 + 160; if (i.x < -m || i.x > cw + m || i.y < -m || i.y > ch + m) { if (!n.b) return; } i.box = nodeBox(n, z, i.w).map((v, k) => v + (k & 1 ? DY : DX)); if (n.b) { i.tx = SX(n.tp[0]); i.ty = SY(n.tp[1]); } items.push(i); });
+  const dash = (x0, y0, x1, y1, c0, c1) => { const l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(l / z / 8)), q = 1.5 + Math.sqrt(z) * .7; for (let k = 1; k < n; k++) { const X = x0 + (x1 - x0) * k / n, Y = y0 + (y1 - y0) * k / n; cx.fillStyle = c0; cx.fillRect((X - q - 1) * dpr, (Y - q - 1) * dpr, (2 * q + 2) * dpr, (2 * q + 2) * dpr); cx.fillStyle = c1; cx.fillRect((X - q) * dpr, (Y - q) * dpr, 2 * q * dpr, 2 * q * dpr); } };   // จำนวนจุดคงที่ทุกระดับซูม
   // ทางแยกเข้าจุดแวะ
-  nodes.forEach(n => { if (!n.s) return; const a = [SX(n.s.rp[0]), SY(n.s.rp[1])], x = SX(n.p[0]), y = SY(n.p[1]), l = Math.hypot(x - a[0], y - a[1]), c = Math.max(2, Math.round(l / 8)); for (let i = 1; i < c; i++) { const X = a[0] + (x - a[0]) * i / c, Y = a[1] + (y - a[1]) * i / c, q = 1.6 + Math.sqrt(z) * .7; cx.fillStyle = "#1c1b2b"; cx.fillRect((X - q - 1) * dpr | 0, (Y - q - 1) * dpr | 0, (2 * q + 2) * dpr | 0, (2 * q + 2) * dpr | 0); cx.fillStyle = n.s.id === st.active ? "#fff" : "#ffe9a8"; cx.fillRect((X - q) * dpr | 0, (Y - q) * dpr | 0, 2 * q * dpr | 0, 2 * q * dpr | 0); } });
-  // เส้นโยงหมุดโบนัสกลับไปพิกัดจริง
-  items.forEach(i => { if (!i.bonus) return; const dx = i.x - i.tx, dy = i.y - i.ty, l = Math.hypot(dx, dy); if (l < i.w * .3) return; const sq = (X, Y, q, c) => { cx.fillStyle = "#1c1430"; cx.fillRect((X - q - 1) * dpr | 0, (Y - q - 1) * dpr | 0, (2 * q + 2) * dpr | 0, (2 * q + 2) * dpr | 0); cx.fillStyle = c; cx.fillRect((X - q) * dpr | 0, (Y - q) * dpr | 0, 2 * q * dpr | 0, 2 * q * dpr | 0); }, n = Math.max(2, Math.round(l / 8)), q = 1.6 + Math.sqrt(z) * .7;
-    for (let k = 1; k < n; k++) sq(i.tx + dx * k / n, i.ty + dy * k / n, q, "#d9bcff");
-    cx.fillStyle = "#1c1430"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 6.5 * dpr, 0, 7); cx.fill(); cx.fillStyle = "#c9a5ff"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 4.8 * dpr, 0, 7); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, 1.9 * dpr, 0, 7); cx.fill(); });
+  items.forEach(i => { if (!i.n || !i.n.s) return; const s = i.n.s; cx.globalAlpha = i.a; dash(SX(s.rp[0]), SY(s.rp[1]), i.x, i.y, "#1c1b2b", s.id === st.active ? "#fff" : "#ffe9a8"); });
+  // เส้นประจากหมุดโบนัสไปพิกัดจริง
+  items.forEach(i => { if (!i.bonus || Math.hypot(i.x - i.tx, i.y - i.ty) < i.w * .3) return; cx.globalAlpha = 1; dash(i.tx, i.ty, i.x, i.y, "#1c1430", "#d9bcff"); for (const [c, q] of [["#1c1430", 6.5], ["#c9a5ff", 4.8], ["#fff", 1.9]]) { cx.fillStyle = c; cx.beginPath(); cx.arc(i.tx * dpr, i.ty * dpr, q * dpr, 0, 7); cx.fill(); } });
+  const drawSp = i => { const act = isSel(i), sp = SPR[i.art]; cx.globalAlpha = i.a; const by = i.y - (act ? Math.abs(Math.sin(tm * 2.4)) * 3 : 0); if (tod < .97) blit(sp.day, i.x, by, i.w); if (tod > .03) { cx.globalAlpha = (tod < .97 ? tod : 1) * i.a; blit(sp.night, i.x, by, i.w); } cx.globalAlpha = 1; };
   items.sort((a, b) => a.y - b.y).forEach(i => {
-    const act = isSel(i), sp = SPR[i.art];
+    const act = isSel(i), sp = SPR[i.art]; cx.globalAlpha = i.a;
     cx.fillStyle = "rgba(8,16,34,.34)"; cx.beginPath(); cx.ellipse((i.x + i.w * .11) * dpr, (i.y + i.w * .07) * dpr, i.w * .53 * dpr, i.w * .29 * dpr, 0, 0, 7); cx.fill();
     if (act) { const p = 1 + .07 * Math.sin(tm * 5); cx.strokeStyle = "#fff"; cx.lineWidth = 3 * dpr; cx.beginPath(); cx.ellipse(i.x * dpr, i.y * dpr, i.w * .57 * p * dpr, i.w * .36 * p * dpr, 0, 0, 7); cx.stroke(); }
     if (tod > .08) { const g = cx.createRadialGradient(i.x * dpr, i.y * dpr, 0, i.x * dpr, i.y * dpr, i.w * dpr); g.addColorStop(0, `rgba(255,190,90,${.55 * tod})`); g.addColorStop(1, "rgba(255,170,70,0)"); cx.fillStyle = g; cx.fillRect((i.x - i.w) * dpr, (i.y - i.w) * dpr, i.w * 2 * dpr, i.w * 2 * dpr); }
-    const by = i.y - (act ? Math.abs(Math.sin(tm * 2.4)) * 3 : 0); if (tod < .97) blit(sp.day, i.x, by, i.w); if (tod > .03) { cx.globalAlpha = tod < .97 ? tod : 1; blit(sp.night, i.x, by, i.w); cx.globalAlpha = 1; }
-  });
+    if (!act) drawSp(i);
+  }); cx.globalAlpha = 1;
   // ควัน + รถ Fiesta
   if (car.moving && !calm && Math.random() < .5) smoke.push([p0[0], p0[1], 1]);
   for (let i = smoke.length - 1; i >= 0; i--) { const q = smoke[i]; q[2] -= dt * 1.7; if (q[2] <= 0) { smoke.splice(i, 1); continue; } const w = carW * (.10 + .16 * (1 - q[2])); cx.fillStyle = `rgba(245,248,255,${q[2] * .75})`; cx.fillRect((SX(q[0]) - w / 2) * dpr | 0, (SY(q[1]) - w / 2 - (1 - q[2]) * 9) * dpr | 0, w * dpr | 0, w * dpr | 0); }
@@ -961,18 +981,18 @@ function draw(now) {
 
   if (gps.on && gps.pos && !drive.on && gps.off > 1) { const q = T.at(gps.pos[1], gps.pos[0]), X = SX(q[0]), Y = SY(q[1]); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.beginPath(); cx.arc(X, Y, 8, 0, 7); cx.fillStyle = "#2f8bff"; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = "#fff"; cx.stroke(); cx.setTransform(1, 0, 0, 1, 0, 0); }
 
-  // วาดป้ายชื่อ
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textBaseline = "middle"; cx.textAlign = "left";
-  items.forEach(i => { hits.push({ i, box: i.box }); }); items.forEach(i => { if (!i.q) return; const { txt, tag, gw, w, h, f, wx, wt, ww, done } = i.t, s = i.n && i.n.s, act = isSel(i), q = i.q, x = q[0] + 2, y = q[1] + 2; hits.push({ i, box: q, lab: 1 });
-    cx.font = `800 ${f}px ${FONT}`; const col = done ? "#58c04d" : i.bonus ? "#c9a5ff" : i.n.city ? "#fff4d6" : KIND[s.kind][0];
+  // ป้ายทางหลวง + ชื่อภูมิประเทศ
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textBaseline = "middle"; cx.textAlign = "center";
+  LAY.extra.forEach(e => { const al = ease(e.key, z >= e.zShow ? 1 : 0, dt); if (!al) return; const b = extraBox(e, z), x = SX(e.p[0]), y = SY(e.p[1]), f = fsAt(z) + (e.sh ? -.5 : .5); if (x < -80 || x > cw + 80 || y < -20 || y > ch + 20) return; cx.globalAlpha = al; cx.font = `${e.sh ? 900 : 700} ${f}px ${FONT}`;
+    if (e.sh) { pixPanel(b[0] + DX, b[1] + DY, b[2] - b[0], b[3] - b[1], "#fffdf2", "#1c1b2b"); cx.fillStyle = "#1c1b2b"; cx.fillText(e.txt, x, y + 1); } else { cx.lineWidth = 3.5; cx.lineJoin = "round"; cx.strokeStyle = "rgba(16,32,58,.78)"; cx.strokeText(e.txt, x, y); cx.fillStyle = e.col; cx.fillText(e.txt, x, y); } });
+  // วาดป้ายชื่อ (จุดที่เลือกอยู่บนสุดและแสดงเสมอ)
+  cx.textAlign = "left"; items.forEach(i => { if (i.a > .5) hits.push({ i, box: i.box }); });
+  items.slice().sort((a, b) => isSel(a) - isSel(b)).forEach(i => { const act = isSel(i); if (act) { cx.setTransform(1, 0, 0, 1, 0, 0); drawSp(i); cx.setTransform(dpr, 0, 0, dpr, 0, 0); } const al = i.a * ease(i.node.key, act || z >= i.node.zShow ? 1 : 0, dt); if (al <= .01) return; const t = labelT(i.node, z), { txt, tag, gw, w, h, f, wx, wt, ww, done } = t, s = i.n && i.n.s, q = labelBox(i.node, z, t).map((v, k) => v + (k & 1 ? DY : DX)), x = q[0] + 2, y = q[1] + 2; if (al > .5) hits.push({ i, box: q, lab: 1 });
+    cx.globalAlpha = al; cx.font = `800 ${f}px ${FONT}`; const col = done ? "#58c04d" : i.bonus ? "#c9a5ff" : i.n.city ? "#fff4d6" : KIND[s.kind][0];
     pixPanel(x, y, w, h, act ? "#fff4d6" : "#1b2647", col); if (gw) { cx.fillStyle = col; cx.fillRect(x + 2, y + 2, gw, h - 4); cx.fillStyle = "#1c1430"; cx.textAlign = "center"; cx.fillText(tag, x + 2 + gw / 2, y + h / 2 + 1); cx.textAlign = "left"; }
     cx.fillStyle = act ? "#1c1430" : i.bonus ? "#eadcff" : "#fff8e6"; cx.fillText(txt, x + gw + 8, y + h / 2 + 1);
     if (wx) { cx.fillStyle = "#0b1229"; cx.fillRect(x + w - ww - 1, y + 2, ww - 1, h - 4); cx.fillStyle = wxCol(wx); cx.fillText(wt, x + w - ww + 4, y + h / 2 + 1); }
-  });
-  // ป้ายทางหลวง
-  SHIELD.forEach(q => { const x = SX(q.p[0]), y = SY(q.p[1]), f = fs - .5; cx.font = `900 ${f}px ${FONT}`; const w = cx.measureText(q[0]).width + 12, h = f * 1.6, b = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (used.concat(solid, ui, [carB]).some(o => ov(o, b))) return; used.push(b); pixPanel(b[0], b[1], w, h, "#fffdf2", "#1c1b2b"); cx.fillStyle = "#1c1b2b"; cx.textAlign = "center"; cx.fillText(q[0], x, y + 1); cx.textAlign = "left"; });
-  // ชื่อภูมิประเทศ
-  PLACE.forEach(q => { const x = SX(q.p[0]), y = SY(q.p[1]), f = fs + .5; cx.font = `700 ${f}px ${FONT}`; const w = cx.measureText(q[0]).width, b = [x - w / 2, y - f * .8, x + w / 2, y + f * .8]; if (b[0] < 4 || b[2] > cw - 4 || used.concat(solid, ui).some(o => ov(o, b))) return; used.push(b); cx.lineWidth = 3.5; cx.lineJoin = "round"; cx.strokeStyle = "rgba(16,32,58,.78)"; cx.strokeText(q[0], b[0], y); cx.fillStyle = q[3]; cx.fillText(q[0], b[0], y); });
+  }); cx.globalAlpha = 1;
   $("#game").classList.toggle("zoomed", tgt.s > minS * 1.25); $("#zOut").disabled = tgt.s <= minS * 1.001; $("#zIn").disabled = tgt.s >= maxS * .999;
 }
 const isSel = i => selB ? i.bonus === selB : !!(i.n && i.n.s && i.n.s.id === st.active);
@@ -1004,10 +1024,10 @@ cv.addEventListener("wheel", e => { e.preventDefault(); const p = loc(e); zoomAt
 for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault());
 function tap(x, y, hs = hits) {
-  let h = null, m = 1e9; for (const q of hs) { const b = q.box, dx = Math.max(b[0] - x, 0, x - b[2]), dy = Math.max(b[1] - y, 0, y - b[3]), d = Math.hypot(dx, dy) - (q.lab ? 2 : 0) + Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2) * .02; if (d < 12 && d < m) { m = d; h = q.i; } }
+  let h = null, m = 1e9; for (const q of hs) { const b = q.box, dx = Math.max(b[0] - x, 0, x - b[2]), dy = Math.max(b[1] - y, 0, y - b[3]), d = Math.hypot(dx, dy) - (dx + dy ? 0 : (q.lab ? 2 : 0) + (isSel(q.i) ? 3 : 0)) + Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2) * .02; if (d < 12 && d < m) { m = d; h = q.i; } }
   if (!h) { sfx("dot"); const n = performance.now(); if (n - lastTap < 320) zoomAt(x, y, 1.8); lastTap = n; return; }
   if (h.bonus) return focusStop(h.bonus);
-  if (h.n.city) { sfx("tab"); const l = h.n.list; closeDlg(); fitBox(l.map(s => s.p), 76); tgt.s = Math.max(tgt.s, Math.min(maxS, cam.s * h.n.split * 1.35)); wake(); return; }
+  if (h.n.city) { sfx("tab"); const l = h.n.list; closeDlg(); fitBox(l.map(s => s.p), 76); tgt.s = Math.max(tgt.s, Math.min(maxS, minS * h.n.zs * 1.2)); wake(); return; }
   focusStop(h.n.s);
 }
 
@@ -1017,8 +1037,7 @@ function tap(x, y, hs = hits) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function putArt(el, art, night) { const s = SPR[art][night ? "night" : "day"], c = mkCanvas(s.w, s.h); c.getContext("2d").drawImage(s.c, 0, 0); el.replaceChildren(c); }
 // จุดที่กำลังดูอยู่: โบนัสหรือจุดแวะหลัก ใช้หน้าต่างและการซูมแบบเดียวกัน
-const PUT = ["expo", "woodland", "kkzoo", "banchiang", "phuphrabat"];   // วางจุดรอบนอกก่อน (ท้ายรายการ = วางก่อน)
-let selB = null, BZ = 0; const curS = () => selB || byId(st.active), atP = s => s.bonus ? s.p1 : s.p;
+let selB = null; const curS = () => selB || byId(st.active), atP = s => s.bonus ? s.w : s.p;
 function focusStop(s, open = true, quiet) { if (!quiet) sfx("open");
   if (!ready && !$("#load").hidden && !s.p) return;
   selB = s.bonus ? s : null; if (st.day !== "all" && st.day != s.day) { st.day = String(s.day); syncTabs(); } if (!s.bonus) { st.active = s.id; save(); if (!(gps.on && gps.pos)) car.t = s.d; } syncBar();
@@ -1109,11 +1128,12 @@ $("#bHelp").onclick = openHelp; $("#bBonus").onclick = openBonus; $("#bMenu").on
 // SOUND: ชิปทูน 8-bit สังเคราะห์สดด้วย WebAudio (ไม่มีไฟล์เสียง)
 // ================================================================
 const snd = { on: st.sound, ac: null, out: null, noise: null, step: 0, next: 0, timer: 0 };
-// เพลงแต่งใหม่: วอลทซ์ 3/4 กล่องดนตรี 8-bit อารมณ์นิทานในป่า 32 ห้อง (6 ช่องต่อห้อง) "-" = ลากเสียง
-const NOTE = { A: 69, B: 70, c: 72, d: 74, e: 76, f: 77, g: 79, a: 81, b: 82, C: 84, D: 86, E: 88, F: 89 }, SCALE = [65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84, 86, 88, 89];
-const CH = { F: [41, 57, 60, 65], Ce: [40, 55, 60, 64], Dm: [38, 57, 62, 65], Am: [45, 57, 60, 64], Bb: [46, 58, 62, 65], Fa: [45, 57, 60, 65], Gm: [43, 58, 62, 67], C7: [48, 58, 60, 64] };
-const T1 = ["F a--gf-", "Ce g-c---", "Dm f--ef-", "Am e-A-c-", "Bb d-f-b-", "Fa a--gf-", "Gm g-b-a-", "C7 g---c-"], T2 = ["F a--gf-", "Ce g-c-e-", "Dm f-a-D-", "Am C---a-", "Bb b--ag-", "Dm a-f-d-", "C7 e-f-g-", "F f-----"];
-const SONG = [...T1, ...T2, "Bb D--Cb-", "C7 C-g---", "Am C--ba-", "Dm a-f---", "Gm b--ag-", "C7 g-a-b-", "F a-C-F-", "C7 E---C-", ...T2].map(s => s.split(" "));
+// เพลงแต่งใหม่: จังหวะสวิงเด้งๆ น่ารักแบบเพลงเด็กในครัวกลางป่า 32 ห้อง (8 ช่องสวิงต่อห้อง) "-" = ลากเสียง "." = เงียบ
+const NOTE = { G: 67, A: 69, B: 71, c: 72, C: 73, d: 74, D: 75, e: 76, f: 77, F: 78, g: 79, a: 81, b: 83, h: 84, i: 86, j: 88 };
+const CH = { C: [48, 60, 64, 67], A7: [45, 61, 64, 67], D7: [50, 60, 62, 66], G7: [43, 59, 62, 65], F: [53, 60, 65, 69], Fm: [53, 60, 65, 68], Em: [52, 59, 64, 67], Am: [45, 60, 64, 69] };
+const T1 = ["C e.eg.a.g", "A7 e.De..C.", "D7 d.dF.a.F", "G7 g...G.B.", "C c.eg.h.g", "F a.ha..f.", "G7 e.dB.d.f", "C e-c....."], T2 = ["C e.eg.a.g", "A7 e.De..C.", "D7 d.dF.a.F", "G7 g...g.b.", "C h.ge.g.h", "F a.fa..h.", "G7 b.ag.f.d", "C c.G.c-.."];
+const T3 = ["F a.a.h.a.", "C g.eg....", "F a.a.h.i.", "C g-...ga.", "Em b.b.a.g.", "Am e.ga....", "D7 F.a.i.h.", "G7 b-.g.a.b"];
+const SONG = [...T1, ...T2, ...T3, ...T2].map(s => s.split(" "));
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 function audioInit() {
   if (snd.ac) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
@@ -1125,21 +1145,24 @@ function hit(f, t, len, vol) { const a = snd.ac, o = a.createOscillator(), g = a
 // เสียงดีดแบบกล่องดนตรี: ดังแล้วค่อยๆ จาง
 function pluck(f, t, len, v, type = "square") { const a = snd.ac, vol = v * 1.5, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(vol * .35, t + len * .55); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len + .02); }
 function playStep(step, t, d) {
-  const bar = Math.floor(step / 6) % SONG.length, i = step % 6, [ch, line] = SONG[bar], c = CH[ch], n = NOTE[line[i]], part = bar >> 3, end = bar === SONG.length - 1;
-  if (n) {   // ทำนอง + เสียงสะท้อน + เสียงประสานคู่สามท่อนท้าย
-    let k = 1; while (line[i + k] === "-") k++; const len = d * k + .28, f = hz(n);
-    pluck(f, t, len, .07); pluck(f * 2, t, len * .5, .035, "triangle"); pluck(f * 1.003, t + d * 1.5, len * .8, .014);
-    if (part === 3) pluck(hz(SCALE[SCALE.indexOf(n) - 2]), t, len * .9, .024);
+  const bar = (step >> 3) % SONG.length, i = step & 7, [ch, line] = SONG[bar], c = CH[ch], n = NOTE[line[i]], part = bar >> 3, last = bar % 8 === 7, end = bar === SONG.length - 1;
+  if (n) {   // ทำนอง: สั้นเด้งแบบไซโลโฟน + เสียงใสคู่แปด + โน้ตสะบัดนำ
+    const long = line[i + 1] === "-", len = long ? d * 2.6 : d * 1.25, f = hz(n);
+    if (long || (i === 0 && bar % 4 === 0)) beep(hz(n - 1), t - .035, .035, .03);
+    pluck(f, t, len, .072); pluck(f * 2, t, len * .6, .04, "triangle");
+    if (part === 3) pluck(f * 2, t, len * .7, .02);
   }
-  if (i === 0) { pluck(hz(c[0]), t, d * (end ? 5 : 3.4), .2, "triangle"); pluck(hz(c[0] + 12), t, d * 2, .03, "triangle"); }   // เบสจังหวะหนึ่ง
-  if (part === 2) pluck(hz(c[1 + [0, 1, 2, 1, 2, 1][i]] + 12), t, d * 1.5, .02);                                                 // ท่อนกลาง: อาร์เพจจิโอไหล
-  else if ((i === 2 || i === 4) && !end) for (const k of [1, 2, 3]) pluck(hz(c[k]), t, d * 1.5, .017);                             // คอร์ดจังหวะสอง-สาม
-  if ((i === 2 || i === 4) && part) hiss(t, .03, .014);                                                                            // เชกเกอร์เบาๆ
-  if (end && i > 1) pluck(hz([0, 0, 77, 81, 84, 89][i]), t, .7, .03, "triangle");                                                  // ปิดท่อนด้วยกระดิ่ง
+  if ((i === 0 || i === 4) && !(end && i)) pluck(hz(c[0] - (i && c[0] > 47 ? 5 : i ? -7 : 0)), t, d * 1.7, .2, "triangle");                      // เบสเดินหนึ่ง-ห้า
+  if ((i === 2 || i === 6) && !end) for (const k of [1, 2, 3]) pluck(hz(c[k]), t, d * .8, .019);                                             // คอร์ดสั้นๆ จังหวะยก
+  if (part === 2 && line[i] === "." && i > 3) pluck(hz(c[1 + i % 3] + 24), t, d, .016);                                                        // ท่อนกลาง: กระดิ่งตอบรับ
+  if (i === 0 || i === 4) hit(120, t, .07, .13); if (i === 2 || i === 6) hiss(t, .05, .045); hiss(t, .022, i & 1 ? .012 : .02);                  // กลองเบาๆ + แปรง
+  if (part && (i === 3 || i === 6)) pluck(i === 3 ? 1180 : 880, t, .06, .03, "triangle");                                                       // เคาะไม้
+  if (last && !end && i > 4) pluck(hz([0, 0, 0, 0, 0, 79, 83, 86][i]), t, d, .03);                                                               // ส่งเข้าท่อนใหม่
+  if (end && (i === 4 || i === 6)) for (const k of [0, 1, 2, 3]) pluck(hz(c[k] + (i === 6 ? 12 : 0)), t, d * 1.3, .03);                          // จบ "ปั้ม ปั้ม"
 }
 function music() {
   const a = snd.ac; if (!snd.on || mg.quiet || !a || a.state !== "running") return; if (snd.next < a.currentTime) snd.next = a.currentTime + .05;
-  while (snd.next < a.currentTime + .4) { const d = drive.on ? .23 : .255; playStep(snd.step, snd.next, d); snd.step++; snd.next += d; }
+  while (snd.next < a.currentTime + .4) { const b = drive.on ? .40 : .435, d = b / 2; playStep(snd.step, snd.next, d); snd.next += b * (snd.step & 1 ? .37 : .63); snd.step++;   /* สวิง: ยาว-สั้น */ }
 }
 const SFX = {
   tap: t => { beep(740, t, .035, .17); beep(1109, t + .035, .05, .15); },                              // ปุ่ม
@@ -1605,7 +1628,7 @@ function clock() { const d = new Date(); $("#clk").textContent = String(d.getHou
 // BOOT
 // ================================================================
 let rz = 0;
-addEventListener("resize", () => { BONUS.forEach(b => { b.o = null; }); if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
+addEventListener("resize", () => { if (!F) return; clearTimeout(rz); rz = setTimeout(async () => { if (building) return dispatchEvent(new Event("resize")); const a = F.w / F.h; measure(); limits(); if (Math.abs(cw / ch / a - 1) > .16) { ready = false; $("#load").hidden = false; await build(); ready = true; $("#load").hidden = true; dlgOpen ? focusStop(byId(st.active), true, true) : fitDay(); Object.assign(cam, tgt); } else { clampCam(tgt); dlgOpen ? focusStop(byId(st.active)) : 0; } wake(); }, 160); });
 const t00 = performance.now();
 (async () => {
   try {
