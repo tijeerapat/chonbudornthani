@@ -113,7 +113,6 @@ h2{margin:3px 0 0;font-size:17px;line-height:1.35;font-weight:800;text-wrap:bala
 @keyframes pop{0%{transform:translate(-50%,-30%) scale(.7)}60%{transform:translate(-50%,-56%) scale(1.06)}}
 .lg{display:flex;align-items:center;gap:9px;margin:5px 0;font-size:14px}.lg i{flex:none;width:26px;height:14px;border:2px solid var(--ink);box-shadow:0 0 0 1px var(--line)}
 #load{position:absolute;inset:0;z-index:90;background:#14203a;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px}
-#load.go{background:rgba(13,21,42,.62);cursor:pointer}#load.go .bar,#load.go #loadT{display:none}#start{padding:12px 22px;font-size:18px;background:var(--gold);color:#1c1430;animation:startP 1.2s ease-in-out infinite}#start small{display:block;font-size:13px;font-weight:700;margin-top:2px}@keyframes startP{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#start{animation:none}}
 #load .px{font-size:14px;color:var(--gold);line-height:1.8}#load .bar{width:240px;height:18px;border:3px solid var(--line);padding:2px;background:#0a1029}#load i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#ff5a4a 0 8px,#d8342c 8px 10px)}
 /* เมนูขนาดกะทัดรัด */
 #hud{padding:5px 6px;border-width:2px;box-shadow:0 0 0 2px var(--ink),0 5px 0 2px rgba(8,12,28,.3);max-width:440px}#hud h1{font-size:9px}#hud .sub{font-size:12px;margin-top:1px}#xp .bar{height:7px;margin-top:3px}#bBonus{min-height:34px;font-size:12px;padding:2px 8px}
@@ -151,7 +150,7 @@ h2{margin:3px 0 0;font-size:17px;line-height:1.35;font-weight:800;text-wrap:bala
   <div id="modal" class="modal" hidden></div>
   <section id="mg" role="dialog" aria-label="มินิเกม" hidden></section>
   <div id="toast" class="frame" role="status" hidden></div>
-  <div id="load"><div class="px">CHONBUDORNTHANI<br>ROAD TRIP</div><div class="bar"><i id="loadB"></i></div><div id="loadT">กำลังโหลดแผนที่</div><button class="btn" id="start" hidden>▶ แตะเพื่อเริ่มทริป<small>♪ มีเพลงประกอบ</small></button></div>
+  <div id="load"><div class="px">CHONBUDORNTHANI<br>ROAD TRIP</div><div class="bar"><i id="loadB"></i></div><div id="loadT">กำลังโหลดแผนที่</div></div>
 </main>
 <script>
 "use strict";
@@ -1128,12 +1127,13 @@ $("#bHelp").onclick = openHelp; $("#bBonus").onclick = openBonus; $("#bMenu").on
 // SOUND: ชิปทูน 8-bit สังเคราะห์สดด้วย WebAudio (ไม่มีไฟล์เสียง)
 // ================================================================
 const snd = { on: st.sound, ac: null, out: null, noise: null, step: 0, next: 0, timer: 0 };
-// เพลงแต่งใหม่: จังหวะสวิงเด้งๆ น่ารักแบบเพลงเด็กในครัวกลางป่า 32 ห้อง (8 ช่องสวิงต่อห้อง) "-" = ลากเสียง "." = เงียบ
-const NOTE = { G: 67, A: 69, B: 71, c: 72, C: 73, d: 74, D: 75, e: 76, f: 77, F: 78, g: 79, a: 81, b: 83, h: 84, i: 86, j: 88 };
-const CH = { C: [48, 60, 64, 67], A7: [45, 61, 64, 67], D7: [50, 60, 62, 66], G7: [43, 59, 62, 65], F: [53, 60, 65, 69], Fm: [53, 60, 65, 68], Em: [52, 59, 64, 67], Am: [45, 60, 64, 69] };
-const T1 = ["C e.eg.a.g", "A7 e.De..C.", "D7 d.dF.a.F", "G7 g...G.B.", "C c.eg.h.g", "F a.ha..f.", "G7 e.dB.d.f", "C e-c....."], T2 = ["C e.eg.a.g", "A7 e.De..C.", "D7 d.dF.a.F", "G7 g...g.b.", "C h.ge.g.h", "F a.fa..h.", "G7 b.ag.f.d", "C c.G.c-.."];
-const T3 = ["F a.a.h.a.", "C g.eg....", "F a.a.h.i.", "C g-...ga.", "Em b.b.a.g.", "Am e.ga....", "D7 F.a.i.h.", "G7 b-.g.a.b"];
-const SONG = [...T1, ...T2, ...T3, ...T2].map(s => s.split(" "));
+// เพลงแต่งใหม่: แจ๊สวอลทซ์เร็ว 3 จังหวะ (168) คีย์ D♭ 48 ห้อง เขียนโน้ตในคีย์ C แล้วเลื่อนขึ้นครึ่งเสียง
+// 6 ช่องสวิงต่อห้อง "-" = ลากเสียง "." = เงียบ
+const KEY_UP = 1, NOTE = { B: 71, c: 72, C: 73, d: 74, e: 76, f: 77, F: 78, g: 79, k: 80, a: 81, b: 83, h: 84 };
+const CH = { C: [48, 60, 64, 67], A7: [45, 61, 64, 67], Dm: [50, 60, 65, 69], G7: [43, 59, 62, 65], E7: [52, 59, 62, 68], Am: [45, 60, 64, 67], F: [53, 60, 65, 69], Fm: [53, 60, 65, 68], D7: [50, 60, 66, 69], Em: [52, 59, 64, 67] };
+const T1 = ["C e-gea-", "C g---e-", "A7 a-g-e-", "Dm f-----", "Dm d-fda-", "G7 g---f-", "G7 f-edB-", "C c---.."], T2 = ["C e-gea-", "C g---h-", "E7 b-k-e-", "Am a-----", "F a-gfa-", "Fm k---f-", "G7 d-gfB-", "C c---.."];
+const T3 = ["F a.a.h.", "F a---f-", "C g.g.h.", "C g---e-", "D7 F.F.a.", "D7 F-e-d-", "G7 g-a-b-", "G7 g---..", "F a.a.h.", "Fm k---h-", "Em b-g-e-", "A7 a-g-C-", "Dm d-efa-", "G7 g-fdB-", "C g-----", "G7 ..gab-"];
+const SONG = [...T1, ...T2, ...T3, ...T1, ...T2].map(s => s.split(" "));
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 function audioInit() {
   if (snd.ac) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
@@ -1144,25 +1144,28 @@ function hiss(t, len, vol) { const a = snd.ac, s = a.createBufferSource(), g = a
 function hit(f, t, len, vol) { const a = snd.ac, o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(45, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len); }
 // เสียงดีดแบบกล่องดนตรี: ดังแล้วค่อยๆ จาง
 function pluck(f, t, len, v, type = "square") { const a = snd.ac, vol = v * 1.5, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(vol * .35, t + len * .55); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(snd.out); o.start(t); o.stop(t + len + .02); }
-function playStep(step, t, d) {
-  const bar = (step >> 3) % SONG.length, i = step & 7, [ch, line] = SONG[bar], c = CH[ch], n = NOTE[line[i]], part = bar >> 3, last = bar % 8 === 7, end = bar === SONG.length - 1;
-  if (n) {   // ทำนอง: สั้นเด้งแบบไซโลโฟน + เสียงใสคู่แปด + โน้ตสะบัดนำ
-    const long = line[i + 1] === "-", len = long ? d * 2.6 : d * 1.25, f = hz(n);
-    if (long || (i === 0 && bar % 4 === 0)) beep(hz(n - 1), t - .035, .035, .03);
-    pluck(f, t, len, .072); pluck(f * 2, t, len * .6, .04, "triangle");
-    if (part === 3) pluck(f * 2, t, len * .7, .02);
+// เสียงนำ: สี่เหลี่ยมแบบ 8-bit กรองให้นุ่ม เล่นต่อเนื่องเหมือนร้อง
+function lead(f, t, len, v) { const a = snd.ac, o = a.createOscillator(), q = a.createBiquadFilter(), g = a.createGain(); o.type = "square"; o.frequency.setValueAtTime(f, t); q.type = "lowpass"; q.frequency.value = 2300; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .014); g.gain.linearRampToValueAtTime(v * .62, t + len * .75); g.gain.linearRampToValueAtTime(.0001, t + len);
+  if (len > .6) { const l = a.createOscillator(), d = a.createGain(); l.frequency.value = 5.4; d.gain.setValueAtTime(0, t); d.gain.setValueAtTime(0, t + .25); d.gain.linearRampToValueAtTime(f * .006, t + .5); l.connect(d).connect(o.frequency); l.start(t); l.stop(t + len); }
+  o.connect(q).connect(g).connect(snd.out); o.start(t); o.stop(t + len + .02); }
+const SW = .62, stepAt = (s, b) => (s >> 1) * b + (s & 1 ? b * SW : 0);   // สวิง ยาว-สั้น
+function playStep(step, t, b) {
+  const bar = Math.floor(step / 6) % SONG.length, i = step % 6, [ch, line] = SONG[bar], c = CH[ch], n = NOTE[line[i]], part = bar < 16 ? 0 : bar < 32 ? 1 : 2, end = bar === SONG.length - 1, H = k => hz(k + KEY_UP);
+  if (n) {
+    let j = i + 1; while (j < 6 && line[j] === "-") j++; const len = stepAt(j, b) - stepAt(i, b), hop = line[j] === ".";
+    lead(H(n), t, len * (hop ? .72 : .96), .085); pluck(H(n + 12), t, Math.min(.3, len), .016, "triangle");
+    if (part === 2) { let m = 0; for (const k of [1, 2, 3]) for (const o of [0, 12, 24]) { const x = c[k] + o; if (x <= n - 3 && x > m) m = x; } if (m > n - 10) lead(H(m), t, len * .94, .034); }   // รอบท้ายมีเสียงประสาน
   }
-  if ((i === 0 || i === 4) && !(end && i)) pluck(hz(c[0] - (i && c[0] > 47 ? 5 : i ? -7 : 0)), t, d * 1.7, .2, "triangle");                      // เบสเดินหนึ่ง-ห้า
-  if ((i === 2 || i === 6) && !end) for (const k of [1, 2, 3]) pluck(hz(c[k]), t, d * .8, .019);                                             // คอร์ดสั้นๆ จังหวะยก
-  if (part === 2 && line[i] === "." && i > 3) pluck(hz(c[1 + i % 3] + 24), t, d, .016);                                                        // ท่อนกลาง: กระดิ่งตอบรับ
-  if (i === 0 || i === 4) hit(120, t, .07, .13); if (i === 2 || i === 6) hiss(t, .05, .045); hiss(t, .022, i & 1 ? .012 : .02);                  // กลองเบาๆ + แปรง
-  if (part && (i === 3 || i === 6)) pluck(i === 3 ? 1180 : 880, t, .06, .03, "triangle");                                                       // เคาะไม้
-  if (last && !end && i > 4) pluck(hz([0, 0, 0, 0, 0, 79, 83, 86][i]), t, d, .03);                                                               // ส่งเข้าท่อนใหม่
-  if (end && (i === 4 || i === 6)) for (const k of [0, 1, 2, 3]) pluck(hz(c[k] + (i === 6 ? 12 : 0)), t, d * 1.3, .03);                          // จบ "ปั้ม ปั้ม"
+  if (i === 0) { pluck(H(c[0] - (bar & 1 && ch === SONG[(bar + 47) % 48][0] ? (c[0] > 47 ? 5 : -7) : 0)), t, b * 1.5, .21, "triangle"); hit(105, t, .07, .1); }   // ปุ้ม
+  if ((i === 2 || i === 4) && !end) { for (const k of [1, 2, 3]) pluck(H(c[k]), t, b * (i === 2 ? .5 : .36), .024, "triangle"); hiss(t, .045, .022); }   // แจ๊ะ แจ๊ะ
+  if (i === 3) hiss(t, .025, .012);
+  if (part === 2 && i === 5 && !end) pluck(H(CH[SONG[bar + 1][0]][0] - 1), t, b * .35, .09, "triangle");   // เบสไต่เข้าห้องถัดไป
+  if (i && i < 5 && /^.-----$|^.---\.\.$/.test(line) && !end) pluck(H(c[[0, 1, 2, 3, 2][i]] + 24), t, .32, .02, "triangle");   // กระดิ่งตอบท้ายวรรค
+  if (end && (i === 2 || i === 4)) for (const k of [1, 2, 3]) pluck(H(c[k] + (i === 4 ? 12 : 0)), t, b * .6, .03, "triangle");
 }
 function music() {
   const a = snd.ac; if (!snd.on || mg.quiet || !a || a.state !== "running") return; if (snd.next < a.currentTime) snd.next = a.currentTime + .05;
-  while (snd.next < a.currentTime + .4) { const b = drive.on ? .40 : .435, d = b / 2; playStep(snd.step, snd.next, d); snd.next += b * (snd.step & 1 ? .37 : .63); snd.step++;   /* สวิง: ยาว-สั้น */ }
+  while (snd.next < a.currentTime + .4) { const b = drive.on ? .335 : 60 / 168; playStep(snd.step, snd.next, b); snd.next += b * (snd.step & 1 ? 1 - SW : SW); snd.step++; }
 }
 const SFX = {
   tap: t => { beep(740, t, .035, .17); beep(1109, t + .035, .05, .15); },                              // ปุ่ม
@@ -1181,12 +1184,8 @@ function setSound(on, quiet) {
 }
 function syncSound() { const b = $("#bSound"), d = $("#dSound"); for (const x of [b, d]) { x.setAttribute("aria-pressed", snd.on); x.classList.toggle("on", snd.on); } b.setAttribute("aria-label", snd.on ? "ปิดเสียง" : "เปิดเสียง"); d.textContent = snd.on ? "เสียง ✓" : "เสียง ✕"; }
 $("#bSound").onclick = $("#dSound").onclick = () => setSound(!snd.on || !snd.ac || snd.ac.state !== "running");   // ปุ่มบอกว่าเปิดแต่ยังไม่ดัง = แตะแล้วให้ดัง
-// หน้าเริ่ม: เบราว์เซอร์ห้ามเล่นเสียงก่อนแตะ จึงให้แตะเริ่มหนึ่งครั้งแล้วเพลงมาพร้อมแผนที่
-async function showStart() { const l = $("#load"), b = $("#start"); if (!snd.on) { l.hidden = true; return; }
-  setSound(true, true); for (let i = 0; i < 6 && snd.ac && snd.ac.state !== "running"; i++) await new Promise(r => setTimeout(r, 50));   // ลองเล่นเองทันทีก่อน
-  if (!snd.on || !snd.ac || snd.ac.state === "running") { l.hidden = true; return; }
-  l.classList.add("go"); b.hidden = false; b.focus({ preventScroll: true }); l.onclick = () => { l.onclick = null; l.hidden = true; l.classList.remove("go"); b.hidden = true; if (snd.on && (!snd.ac || snd.ac.state !== "running")) setSound(true, true); wake(); };
-  snd.ac.onstatechange = () => { if (snd.ac.state === "running") setTimeout(() => l.onclick && l.onclick(), 450); }; }   // ปัดนิ้วแทนการแตะก็เริ่มได้
+// เข้าแผนที่ทันทีและลองเล่นเพลงเลย ถ้าเบราว์เซอร์ยังไม่ให้เล่น เพลงจะมาเองตอนแตะครั้งแรก (ที่ไหนก็ได้)
+function showStart() { $("#load").hidden = true; if (snd.on) setSound(true, true); }
 // เบราว์เซอร์ยอมให้เล่นเสียงหลังแตะครั้งแรกเท่านั้น
 const unlock = e => { if (snd.on && (!snd.ac || snd.ac.state !== "running") && !document.hidden && !(e.target.closest && e.target.closest("#bSound,#dSound"))) setSound(true, true); };
 for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, unlock, true);
